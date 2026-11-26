@@ -60,6 +60,14 @@ git push origin v2.0.1
 
 也可以在 GitHub Actions 页面手动运行 `Release` 工作流并填写标签。工作流会用标签中的版本号覆盖构建版本，无需手动修改 `package.json`。
 
+## 贡献者
+
+- **Read Frog 原作者与社区贡献者** — 原始项目与基础实现
+- **DeepSeek V4.1 Flash** — 简数翻译的品牌改造、功能裁剪、测试修复、构建与发布自动化
+- **Git-StarName** — 项目维护与发布
+
+感谢每一位贡献者。
+
 ## 许可证
 
 本项目基于 [Read Frog](https://github.com/mengxi-ream/read-frog) 修改，按 **GNU General Public License v3.0** 发布，详见 [LICENSE](./LICENSE) 和 [NOTICE](./NOTICE.md)。
