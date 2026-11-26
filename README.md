@@ -44,6 +44,17 @@ SKIP_FREE_API=true pnpm test
 
 `pnpm build:firefox` 构建 Firefox 版本，`pnpm build:edge` 构建 Edge 版本。
 
+## 发布
+
+推送 `v*` 标签会触发 GitHub Actions，自动构建 Chrome、Edge、Firefox 三个 zip 并创建 GitHub Release：
+
+```bash
+git tag v2.0.1
+git push origin v2.0.1
+```
+
+也可以在 GitHub Actions 页面手动运行 `Release` 工作流并填写标签。工作流会用标签中的版本号覆盖构建版本，无需手动修改 `package.json`。
+
 ## 许可证
 
 本项目基于 [Read Frog](https://github.com/mengxi-ream/read-frog) 修改，按 **GNU General Public License v3.0** 发布，详见 [LICENSE](./LICENSE) 和 [NOTICE](./NOTICE.md)。

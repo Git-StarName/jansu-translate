@@ -1,0 +1,73 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, for example v2.0.1"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG_NAME: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      SKIP_FREE_API: "true"
+
+    steps:
+      - name: Check out the release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.21.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Set package version from tag
+        run: |
+          VERSION="${TAG_NAME#v}"
+          npm pkg set version="$VERSION"
+          echo "Building $TAG_NAME ($VERSION)"
+
+      - name: Type check
+        run: pnpm type-check
+
+      - name: Build and zip all browsers
+        run: pnpm zip:all
+
+      - name: List release assets
+        run: ls -lh .output/*.zip
+
+      - name: Create or update GitHub Release
+        run: |
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" .output/*.zip --clobber
+          else
+            gh release create "$TAG_NAME" .output/*.zip \
+              --title "简数翻译 $TAG_NAME" \
+              --generate-notes
+          fi
