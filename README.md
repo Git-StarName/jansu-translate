@@ -1,3 +1,8 @@
+> [!IMPORTANT]
+> **本项目基于 [Read Frog](https://github.com/mengxi-ream/read-frog) 修改，并非 Read Frog 官方项目。**
+>
+> This project is a modified fork of Read Frog and is not affiliated with the original project.
+
 # 简数翻译 · Jansu Translate
 
 <img src="./src/assets/icons/jansu.png" width="96" alt="Jansu Translate icon" />
