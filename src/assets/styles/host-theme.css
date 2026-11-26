@@ -1,0 +1,17 @@
+:root {
+  --jansu-primary: oklch(0.205 0 0);
+  --jansu-brand: oklch(76.034% 0.12361 82.191);
+  --jansu-foreground: oklch(0.985 0 0);
+  --jansu-muted: oklch(0.97 0 0);
+  --jansu-muted-foreground: oklch(0.556 0 0);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --jansu-primary: oklch(0.922 0 0);
+    --jansu-brand: oklch(76.034% 0.12361 82.191);
+    --jansu-foreground: oklch(0.205 0 0);
+    --jansu-muted: oklch(0.269 0 0);
+    --jansu-muted-foreground: oklch(0.708 0 0);
+  }
+}
