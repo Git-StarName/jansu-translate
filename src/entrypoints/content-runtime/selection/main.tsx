@@ -12,12 +12,14 @@ import { disposeAnnotationController } from "@/utils/annotate"
 import { baseThemeModeAtom } from "@/utils/atoms/theme"
 import { getLocalConfig } from "@/utils/config/storage"
 import { APP_NAME } from "@/utils/constants/app"
+import { runWhenIdle } from "@/utils/content-runtime/idle"
 import { SELECTION_UI_CSS } from "@/utils/content-ui-css"
 import { primeGlossaryMatcher } from "@/utils/glossary/active-matcher"
 import { initI18n } from "@/utils/i18n"
 import { LocaleBoundary } from "@/utils/i18n/locale-boundary"
 import { registerBundledIcons } from "@/utils/iconify/bundled-icons"
 import { ensureIconifyBackgroundFetch } from "@/utils/iconify/setup-background-fetch"
+import { contentLocaleFor } from "@/utils/layout-host/labels"
 import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
 import { protectSelectAllShadowRoot } from "@/utils/select-all"
 import { insertShadowRootUIWrapperInto, keepShadowHostRendered } from "@/utils/shadow-root"
@@ -28,6 +30,7 @@ import {
 } from "@/utils/site-control"
 import { queryClient } from "@/utils/tanstack-query"
 import { getLocalThemeMode } from "@/utils/theme"
+import { urlMatchesPattern } from "@/utils/url-pattern"
 import App from "./app"
 
 function HydrateAtoms({
@@ -103,7 +106,9 @@ export async function runSelectionContent(ctx: ContentScriptContext) {
   if (window.__JANSU_SELECTION_INJECTED__) return
   window.__JANSU_SELECTION_INJECTED__ = true
 
+  let invalidated = false
   ctx.onInvalidated(() => {
+    invalidated = true
     window.__JANSU_SELECTION_INJECTED__ = false
     clearEffectiveSiteControlUrl()
     // The glosses are this script's: the next one draws its own.
@@ -114,6 +119,20 @@ export async function runSelectionContent(ctx: ContentScriptContext) {
   const config = await getLocalConfig()
   const siteControlUrl = getEffectiveSiteControlUrl(window.location.href)
   if (!isSiteEnabled(siteControlUrl, config)) {
+    window.__JANSU_SELECTION_INJECTED__ = false
+    clearEffectiveSiteControlUrl()
+    return
+  }
+
+  // The loader already skips the whole runtime for these, but a stale config
+  // or a programmatic injection can still land here.
+  if (
+    config &&
+    (!config.selectionToolbar.enabled ||
+      config.selectionToolbar.disabledSelectionToolbarPatterns.some((pattern) =>
+        urlMatchesPattern(window.location.href, pattern),
+      ))
+  ) {
     window.__JANSU_SELECTION_INJECTED__ = false
     clearEffectiveSiteControlUrl()
     return
@@ -134,7 +153,9 @@ export async function runSelectionContent(ctx: ContentScriptContext) {
   // its schema carries a default.
   if (config?.glossary.enabled) primeGlossaryMatcher(config.language.targetCode)
 
-  await initI18n(config?.uiLanguage)
+  await initI18n(config?.uiLanguage, config ? [contentLocaleFor(config.language.targetCode)] : [])
 
-  void mountSelectionUI(ctx)
+  runWhenIdle(() => {
+    if (!invalidated) void mountSelectionUI(ctx)
+  })
 }

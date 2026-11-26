@@ -509,7 +509,7 @@ async function createLocalTextPartStream(
   const { signal, onError } = options
 
   const model = providerConfig
-    ? getLanguageModelForConfig(providerConfig)
+    ? await getLanguageModelForConfig(providerConfig)
     : await getModelById(providerId)
   const result = streamText({
     ...(streamTextParams as Parameters<typeof streamText>[0]),
@@ -546,7 +546,7 @@ export async function generateTextForProviderRef(
     )
   }
 
-  const model = getLanguageModelForConfig(providerRef.config)
+  const model = await getLanguageModelForConfig(providerRef.config)
   const { text } = await generateText({
     model,
     instructions,

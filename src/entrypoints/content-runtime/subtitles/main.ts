@@ -4,6 +4,7 @@ import { bootstrapSubtitlesRuntime } from "@/entrypoints/subtitles.content/runti
 import { getLocalConfig } from "@/utils/config/storage"
 import { getTopPageUrl } from "@/utils/content-runtime/top-page-url"
 import { initI18n } from "@/utils/i18n"
+import { contentLocaleFor } from "@/utils/layout-host/labels"
 import { getEffectiveSiteControlUrl, isFrameSiteEnabled } from "@/utils/site-control"
 import { isSubtitlesOffOnHost } from "@/utils/subtitles/platform-host"
 
@@ -31,7 +32,7 @@ export async function runSubtitlesContent(ctx: ContentScriptContext) {
     return
   }
 
-  await initI18n(config.uiLanguage)
+  await initI18n(config.uiLanguage, [contentLocaleFor(config.language.targetCode)])
 
   ctx.onInvalidated(() => {
     window.__JANSU_SUBTITLES_INJECTED__ = false

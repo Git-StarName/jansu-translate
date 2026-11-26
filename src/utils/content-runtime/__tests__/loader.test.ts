@@ -122,6 +122,25 @@ describe("selectPartsToRun", () => {
     expect(getTopPageUrl).not.toHaveBeenCalled()
   })
 
+  it("leaves the selection UI and floating button out while they are switched off", async () => {
+    const config = configWith({})
+    config.selectionToolbar.enabled = false
+    config.floatingButton.enabled = false
+    await storeConfig(config)
+
+    expect(await selectPartsToRun(["host", "selection", "side"])).toEqual(["host"])
+
+    config.selectionToolbar.enabled = true
+    config.floatingButton.enabled = true
+    await storeConfig(config)
+
+    expect(await selectPartsToRun(["host", "selection", "side"])).toEqual([
+      "host",
+      "selection",
+      "side",
+    ])
+  })
+
   it("lets the parts decide when the stored config can't", async () => {
     // Nothing stored yet
     expect(await selectPartsToRun(["host", "subtitles"])).toEqual(["host", "subtitles"])

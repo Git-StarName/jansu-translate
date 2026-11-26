@@ -11,7 +11,6 @@ import {
   CONFIG_STORAGE_KEY,
   DEFAULT_CONFIG,
 } from "../constants/config"
-import { runMigration } from "./migration"
 
 const log = createLogger("config/init")
 
@@ -36,7 +35,7 @@ export async function initializeConfig(): Promise<InitializeConfigResult> {
 
   let config: Config
   let currentVersion: number
-  let didConfigChange = false
+  let didConfigChange: boolean
   let isFreshInstall = false
 
   if (!storedConfig) {
@@ -48,19 +47,11 @@ export async function initializeConfig(): Promise<InitializeConfigResult> {
     isFreshInstall = true
   } else {
     config = storedConfig
-    currentVersion = configMeta?.schemaVersion ?? 1
-  }
-
-  while (currentVersion < CONFIG_SCHEMA_VERSION) {
-    const nextVersion = currentVersion + 1
-    try {
-      config = await runMigration(nextVersion, config)
-      didConfigChange = true
-      currentVersion = nextVersion
-    } catch (error) {
-      log.error("Config migration failed", { version: nextVersion, error })
-      currentVersion = nextVersion
-    }
+    // This fork has no historical migration chain: the current schema's
+    // defaults fill anything an older stored config leaves out. Writing the
+    // parsed result below upgrades its stamps in one step.
+    currentVersion = CONFIG_SCHEMA_VERSION
+    didConfigChange = (configMeta?.schemaVersion ?? 1) !== CONFIG_SCHEMA_VERSION
   }
 
   const parsedConfig = configSchema.safeParse(config)
@@ -83,7 +74,6 @@ export async function initializeConfig(): Promise<InitializeConfigResult> {
     const apiKeyResult = applyAPIKeysFromEnv(config)
     config = apiKeyResult.config
     didConfigChange = didConfigChange || apiKeyResult.changed
-
   }
 
   const didMetaNeedUpdate =
@@ -136,5 +126,3 @@ function applyAPIKeysFromEnv(config: Config): { config: Config; changed: boolean
     changed: true,
   }
 }
-
-

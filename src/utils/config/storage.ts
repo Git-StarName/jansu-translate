@@ -7,7 +7,34 @@ import { CONFIG_SCHEMA_VERSION, CONFIG_STORAGE_KEY, DEFAULT_CONFIG } from "../co
 
 const log = createLogger("config/storage")
 
-export async function getLocalConfig() {
+/**
+ * Parsed-config cache. The schema parse decodes a large, mostly-static tree
+ * and every translation batch asks for it, so doing it once per document is
+ * worth a tiny amount of state. Callers must treat the returned object as
+ * immutable; config updates replace the cache rather than mutate it.
+ *
+ * A storage watcher drops the cache when another context (options page,
+ * background, another tab) writes the config.
+ */
+let cachedConfig: { value: Config | null } | null = null
+let pendingConfig: Promise<Config | null> | null = null
+let cacheEnabled = true
+let watchRegistered = false
+
+function registerCacheInvalidation() {
+  if (watchRegistered) return
+  watchRegistered = true
+  try {
+    storage.watch<Config>(`local:${CONFIG_STORAGE_KEY}`, () => {
+      cachedConfig = null
+    })
+  } catch {
+    // A context that cannot watch must not serve stale config forever.
+    cacheEnabled = false
+  }
+}
+
+async function readLocalConfig(): Promise<Config | null> {
   const config = await storage.getItem<Config>(`local:${CONFIG_STORAGE_KEY}`)
   if (!config) {
     log.warn("No config found in storage")
@@ -21,12 +48,29 @@ export async function getLocalConfig() {
   return parsedConfig.data
 }
 
+export async function getLocalConfig(): Promise<Config | null> {
+  if (cachedConfig) return cachedConfig.value
+  if (pendingConfig) return pendingConfig
+
+  registerCacheInvalidation()
+  pendingConfig = readLocalConfig()
+    .then((value) => {
+      if (cacheEnabled) cachedConfig = { value }
+      return value
+    })
+    .finally(() => {
+      pendingConfig = null
+    })
+  return pendingConfig
+}
+
 export async function setLocalConfig(config: Config) {
   const parsedConfig = configSchema.safeParse(config)
   if (!parsedConfig.success) {
     throw new Error("Config is invalid")
   }
   await storage.setItem<Config>(`local:${CONFIG_STORAGE_KEY}`, parsedConfig.data)
+  if (cacheEnabled) cachedConfig = { value: parsedConfig.data }
   await storage.setMeta<Partial<ConfigMeta>>(`local:${CONFIG_STORAGE_KEY}`, {
     lastModifiedAt: Date.now(),
   })
@@ -68,6 +112,7 @@ export async function setLocalConfigAndMeta(config: Config, meta: Partial<Config
     throw new Error("Config is invalid")
   }
   await storage.setItem<Config>(`local:${CONFIG_STORAGE_KEY}`, parsedConfig.data)
+  if (cacheEnabled) cachedConfig = { value: parsedConfig.data }
   await storage.setMeta<Partial<ConfigMeta>>(`local:${CONFIG_STORAGE_KEY}`, {
     ...meta,
     lastModifiedAt,

@@ -8,7 +8,6 @@ const getItemMock = vi.fn<(...args: any[]) => any>()
 const getMetaMock = vi.fn<(...args: any[]) => any>()
 const setItemMock = vi.fn<(...args: any[]) => any>()
 const setMetaMock = vi.fn<(...args: any[]) => any>()
-const runMigrationMock = vi.fn<(...args: any[]) => any>()
 
 vi.mock("#imports", () => ({
   storage: {
@@ -26,10 +25,6 @@ vi.mock("wxt/utils/storage", () => ({
     setItem: setItemMock,
     setMeta: setMetaMock,
   },
-}))
-
-vi.mock("../migration", () => ({
-  runMigration: runMigrationMock,
 }))
 
 function buildStableConfig(): Config {
@@ -59,7 +54,6 @@ describe("initializeConfig", () => {
     vi.clearAllMocks()
     setItemMock.mockResolvedValue(undefined)
     setMetaMock.mockResolvedValue(undefined)
-    runMigrationMock.mockImplementation(async (_nextVersion: number, config: Config) => config)
   })
 
   function translateProviderIdsOf(config: Config) {
@@ -82,7 +76,6 @@ describe("initializeConfig", () => {
     const { initializeConfig } = await import("../init")
     await initializeConfig()
 
-    expect(runMigrationMock).not.toHaveBeenCalled()
     expect(setItemMock).not.toHaveBeenCalled()
     expect(setMetaMock).not.toHaveBeenCalled()
   })
@@ -156,28 +149,19 @@ describe("initializeConfig", () => {
     expect(isFreshInstall).toBe(true)
   })
 
-  it("runs migration and persists migrated config once", async () => {
+  it("upgrades the stored schema stamp without running a migration script", async () => {
     const config = buildStableConfig()
-    const migrated = {
-      ...config,
-      contextMenu: {
-        ...config.contextMenu,
-        enabled: false,
-      },
-    }
     getItemMock.mockResolvedValueOnce(config)
     getMetaMock.mockResolvedValueOnce({
       schemaVersion: CONFIG_SCHEMA_VERSION - 1,
       lastModifiedAt: 888,
     })
-    runMigrationMock.mockResolvedValueOnce(migrated)
 
     const { initializeConfig } = await import("../init")
     await initializeConfig()
 
-    expect(runMigrationMock).toHaveBeenCalledWith(CONFIG_SCHEMA_VERSION, config)
     expect(setItemMock).toHaveBeenCalledTimes(1)
-    expect(setItemMock).toHaveBeenCalledWith("local:jansu-config", migrated)
+    expect(setItemMock).toHaveBeenCalledWith("local:jansu-config", config)
     expect(setMetaMock).toHaveBeenCalledTimes(1)
     expect(setMetaMock).toHaveBeenCalledWith("local:jansu-config", {
       schemaVersion: CONFIG_SCHEMA_VERSION,
@@ -185,22 +169,18 @@ describe("initializeConfig", () => {
     })
   })
 
-  it("stores the migrated config as parsed, with the toolbar's order and pins in step", async () => {
+  it("stores the parsed config, with the toolbar's order and pins in step", async () => {
     const config = buildStableConfig()
-    const migrated = {
-      ...config,
-      selectionToolbar: {
-        ...config.selectionToolbar,
-        order: ["speak", "gone"],
-        unpinned: ["gone", "speak"],
-      },
+    config.selectionToolbar = {
+      ...config.selectionToolbar,
+      order: ["speak", "gone"],
+      unpinned: ["gone", "speak"],
     }
     getItemMock.mockResolvedValueOnce(config)
     getMetaMock.mockResolvedValueOnce({
       schemaVersion: CONFIG_SCHEMA_VERSION - 1,
       lastModifiedAt: 888,
     })
-    runMigrationMock.mockResolvedValueOnce(migrated)
 
     const { initializeConfig } = await import("../init")
     await initializeConfig()

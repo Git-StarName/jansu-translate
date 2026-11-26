@@ -6,9 +6,9 @@ vi.unmock("@/utils/i18n")
 
 vi.mock("@/utils/i18n/resources", async () => ({
   ...(await vi.importActual<typeof import("@/utils/i18n/locales")>("@/utils/i18n/locales")),
-  resources: {
-    en: {
-      translation: {
+  loadLocaleTree: async (locale: string) => {
+    const resources: Record<string, unknown> = {
+      en: {
         noAPIKeyConfig: { warningWithLink: { page: "page" } },
         options: {
           apiProviders: {
@@ -23,12 +23,11 @@ vi.mock("@/utils/i18n/resources", async () => ({
           },
         },
       },
-    },
-    ru: {
-      translation: {
+      ru: {
         noAPIKeyConfig: { warningWithLink: { page: "" } },
       },
-    },
+    }
+    return resources[locale] ?? {}
   },
 }))
 
@@ -46,9 +45,9 @@ describe("i18n.t", () => {
   })
 
   it("fills positional substitutions in order", () => {
-    expect(
-      i18n.t("options.apiProviders.form.providerInUseCannotDisable", ["OpenAI", "2"]),
-    ).toBe("Used by OpenAI in 2 places")
+    expect(i18n.t("options.apiProviders.form.providerInUseCannotDisable", ["OpenAI", "2"])).toBe(
+      "Used by OpenAI in 2 places",
+    )
   })
 
   it("leaves prompt-template tokens untouched when called without substitutions", () => {

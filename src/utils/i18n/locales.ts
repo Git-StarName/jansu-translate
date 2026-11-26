@@ -1,6 +1,6 @@
 // The UI locale list on its own, so code that only needs to know which
-// languages exist does not load every translation (resources.ts imports all
-// the locale files).
+// languages exist does not load the locale chunks (resources.ts lazy-loads
+// each YAML file).
 
 /**
  * The interface languages the runtime i18next engine can switch between.

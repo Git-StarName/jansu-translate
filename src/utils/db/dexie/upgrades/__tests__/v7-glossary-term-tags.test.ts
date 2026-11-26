@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest"
-import { TAG_BY_CODE as CONFIG_TAG_BY_CODE } from "@/utils/config/migration-scripts/v121-to-v122"
 import { moveGlossaryTermsToTags, TAG_BY_CODE } from "../v7-glossary-term-tags"
 
 const T0 = new Date("2026-01-01T00:00:00.000Z")
@@ -76,10 +75,7 @@ describe("moveGlossaryTermsToTags", () => {
     expect(kept).toHaveLength(1)
   })
 
-  it("moves languages with the same frozen table as the config's v122 migration", () => {
-    // Two frozen copies on purpose; a glossary row and the config must not
-    // disagree about which tag a code became.
-    expect(TAG_BY_CODE).toEqual(CONFIG_TAG_BY_CODE)
+  it("keeps the frozen language-tag table complete", () => {
     expect(Object.keys(TAG_BY_CODE)).toHaveLength(179)
   })
 })

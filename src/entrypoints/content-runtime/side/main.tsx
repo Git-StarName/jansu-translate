@@ -15,6 +15,7 @@ import { baseThemeModeAtom } from "@/utils/atoms/theme"
 import { getLocalConfig } from "@/utils/config/storage"
 import { APP_NAME } from "@/utils/constants/app"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
+import { runWhenIdle } from "@/utils/content-runtime/idle"
 import { SIDE_UI_CSS } from "@/utils/content-ui-css"
 import { initI18n } from "@/utils/i18n"
 import { LocaleBoundary } from "@/utils/i18n/locale-boundary"
@@ -24,6 +25,7 @@ import { isSiteEnabled } from "@/utils/site-control"
 import { mirrorDynamicStyles, protectInternalStyles } from "@/utils/styles"
 import { queryClient } from "@/utils/tanstack-query"
 import { getLocalThemeMode } from "@/utils/theme"
+import { urlMatchesPattern } from "@/utils/url-pattern"
 import App from "./app"
 import { store } from "./atoms"
 
@@ -57,10 +59,32 @@ export async function runSideContent(ctx: ContentScriptContext) {
     return
   }
 
+  // The loader normally skips the runtime already; this also catches a stale
+  // config and a programmatic injection.
+  if (
+    !config.floatingButton.enabled ||
+    config.floatingButton.disabledFloatingButtonPatterns.some((pattern) =>
+      urlMatchesPattern(window.location.href, pattern),
+    )
+  ) {
+    return
+  }
+
   await initI18n(config.uiLanguage)
 
   const themeMode = await getLocalThemeMode()
+  let invalidated = false
+  ctx.onInvalidated(() => {
+    invalidated = true
+  })
 
+  // Mount after the page's own startup work, not in the middle of it.
+  runWhenIdle(() => {
+    if (!invalidated) void mountSideUI(ctx, config, themeMode)
+  })
+}
+
+async function mountSideUI(ctx: ContentScriptContext, config: Config, themeMode: ThemeMode) {
   const ui = await createShadowRootUi(ctx, {
     name: kebabCase(APP_NAME),
     position: "overlay",

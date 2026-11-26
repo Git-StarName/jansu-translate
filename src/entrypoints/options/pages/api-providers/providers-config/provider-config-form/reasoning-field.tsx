@@ -1,5 +1,6 @@
 import type { APIProviderConfig } from "@/types/config/provider"
 import { useSelector } from "@tanstack/react-store"
+import { useEffect } from "react"
 import {
   SelectContent,
   SelectGroup,
@@ -7,12 +8,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/base-ui/select"
-import {
-  AI_SDK_REASONING_VALUES,
-  isLLMProviderConfig,
-  supportsTopLevelReasoning,
-} from "@/types/config/provider"
+import { isLLMProviderConfig, isTopLevelReasoningProviderConfig } from "@/types/config/provider"
 import { i18n } from "@/utils/i18n"
+import { getSupportedReasoningLevels } from "@/utils/providers/reasoning"
 import { withForm } from "./form"
 
 export const ReasoningField = withForm({
@@ -20,10 +18,28 @@ export const ReasoningField = withForm({
   render: function Render({ form }) {
     const providerConfig = useSelector(form.store, (state) => state.values)
 
-    if (
-      !isLLMProviderConfig(providerConfig) ||
-      !supportsTopLevelReasoning(providerConfig.provider)
-    ) {
+    // The levels are derived from the selected provider and model, so a value
+    // saved for a previous model can become unsupported. Reset it to
+    // "provider-default" instead of silently sending an option the new model
+    // rejects.
+    const reasoningLevels = isLLMProviderConfig(providerConfig)
+      ? getSupportedReasoningLevels(providerConfig)
+      : []
+    const selectedReasoning =
+      isLLMProviderConfig(providerConfig) && isTopLevelReasoningProviderConfig(providerConfig)
+        ? providerConfig.reasoning
+        : undefined
+    const hasUnsupportedReasoning =
+      selectedReasoning !== undefined && !reasoningLevels.includes(selectedReasoning)
+
+    useEffect(() => {
+      if (!hasUnsupportedReasoning) return
+      form.setFieldValue("reasoning", "provider-default")
+    }, [hasUnsupportedReasoning, form])
+
+    // No control for models that do not reason: a lone "provider-default"
+    // choice would only add noise.
+    if (reasoningLevels.length <= 1) {
       return null
     }
 
@@ -36,7 +52,7 @@ export const ReasoningField = withForm({
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                {AI_SDK_REASONING_VALUES.map((reasoning) => (
+                {reasoningLevels.map((reasoning) => (
                   <SelectItem key={reasoning} value={reasoning}>
                     {reasoning}
                   </SelectItem>

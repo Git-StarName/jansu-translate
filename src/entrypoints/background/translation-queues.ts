@@ -15,7 +15,7 @@ import { BATCH_SEPARATOR, BATCH_SEPARATOR_LINE_PATTERN } from "@/utils/constants
 import { BATCH_TIMEOUT_PER_CHAR_MS, MAX_BATCH_EXTRA_TIMEOUT_MS } from "@/utils/constants/translate"
 import { getRandomUUID } from "@/utils/crypto-polyfill"
 import { Sha256Hex } from "@/utils/hash"
-import { executeTranslate } from "@/utils/host/translate/execute-translate"
+import { executeTranslate, executeTranslateBatch } from "@/utils/host/translate/execute-translate"
 import { createLogger } from "@/utils/logging/logger"
 import { getSubtitlesTranslatePrompt } from "@/utils/prompts/subtitles"
 import { getTranslatePrompt } from "@/utils/prompts/translate"
@@ -96,7 +96,12 @@ export function getBatchExtraTimeoutMs(totalCharacters: number): number {
 
 export function shouldUseBatchQueue(provider: QueuedTranslationProvider): boolean {
   const local = getLocalProviderConfig(provider)
-  return local ? isLLMProviderConfig(local) : true
+  if (!local) return true
+  // Microsoft's free endpoint accepts a text array, so coalescing page
+  // paragraphs or subtitle lines into one request is a real win. Google and
+  // the paid APIs have no batch form, and the LLM path batches by joining
+  // text with a separator.
+  return isLLMProviderConfig(local) || local.provider === "microsoft-translate"
 }
 
 /**
@@ -195,23 +200,32 @@ export async function executeBatchTranslation<TContext>(
   signal?: AbortSignal,
   hostedRequestId?: string,
 ): Promise<string[]> {
-  const { langConfig, context } = dataList[0]!
+  const first = dataList[0]!
+  const { langConfig, context } = first
   const texts = dataList.map((d) => d.text)
+  const localProvider = getLocalProviderConfig(first.provider)
+
+  // Microsoft's endpoint takes the array directly, so its items keep their
+  // one-to-one mapping. Everything else is either an LLM (joined into one
+  // prompt) or is not batched at all by `shouldUseBatchQueue`.
+  if (localProvider?.provider === "microsoft-translate") {
+    return executeTranslateBatch(texts, langConfig, localProvider, promptResolver, {
+      context,
+      textFormat: first.textFormat,
+      preserveLineBreaks: first.preserveLineBreaks,
+      signal,
+      glossaryTerms: mergeBatchGlossaryTerms(dataList),
+    })
+  }
 
   const batchText = texts.join(`\n\n${BATCH_SEPARATOR}\n\n`)
-  const result = await executeQueuedTranslation(
-    batchText,
-    langConfig,
-    dataList[0]!,
-    promptResolver,
-    {
-      isBatch: true,
-      context,
-      signal,
-      hostedRequestId,
-      glossaryTerms: mergeBatchGlossaryTerms(dataList),
-    },
-  )
+  const result = await executeQueuedTranslation(batchText, langConfig, first, promptResolver, {
+    isBatch: true,
+    context,
+    signal,
+    hostedRequestId,
+    glossaryTerms: mergeBatchGlossaryTerms(dataList),
+  })
   return parseBatchResult(result)
 }
 
@@ -221,6 +235,10 @@ export type TranslateBatchData<TContext = unknown> = QueuedTranslationRouting & 
   hash: string
   scheduleAt: number
   context?: TContext
+  // Page translation only. Uniform across one page, but part of the batch key
+  // so an HTML and a plain-text request can never share a Microsoft batch.
+  textFormat?: import("@/types/config/translate").TranslationTextFormat
+  preserveLineBreaks?: boolean
   // Resolved by the sender, where the page URL is known. A separate field from
   // `context` on purpose: `context` is part of the batch key.
   glossaryTerms?: readonly MatchedTerm[]
@@ -299,6 +317,10 @@ async function createTranslationQueues<TContext>(config: TranslationQueueSetupCo
         `${data.langConfig.sourceCode}-${data.langConfig.targetCode}-${getQueuedProviderBatchKey(data.provider)}`,
         data.context ? JSON.stringify(data.context) : "",
         data.hostedFeature ?? "",
+        // Microsoft needs a homogeneous format: HTML fragments are rejected,
+        // and newline preservation is per-request.
+        data.textFormat ?? "plain",
+        data.preserveLineBreaks ? "preserve-line-breaks" : "",
         // Not the terms — the REVISION. The terms differ per paragraph and
         // keying on them would end batching for glossary users; the revision is
         // one global counter that every paragraph of a page carries alike, so

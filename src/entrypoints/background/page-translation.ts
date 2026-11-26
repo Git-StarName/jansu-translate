@@ -139,6 +139,8 @@ export function setupPageTranslationHandlers(): void {
         hash,
         scheduleAt,
         context,
+        textFormat,
+        preserveLineBreaks,
         // Kept off `context`, which is part of the batch key — see
         // `mergeBatchGlossaryTerms`.
         glossaryTerms,

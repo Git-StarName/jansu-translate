@@ -1,4 +1,4 @@
-import type { ProviderConfig } from "@/types/config/provider"
+import type { ProviderConfig, TranslateProviderConfig } from "@/types/config/provider"
 import type { MatchedTerm } from "@/utils/glossary/types"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { DEFAULT_CONFIG } from "@/utils/constants/config"
@@ -7,6 +7,7 @@ import { BATCH_SEPARATOR, NO_TRANSLATION_SENTINEL } from "@/utils/constants/prom
 const onMessageMock = vi.fn<(...args: any[]) => any>()
 const ensureInitializedConfigMock = vi.fn<(...args: any[]) => any>()
 const executeTranslateMock = vi.fn<(...args: any[]) => any>()
+const executeTranslateBatchMock = vi.fn<(...args: any[]) => any>()
 const generateArticleSummaryMock = vi.fn<(...args: any[]) => any>()
 const generateTextForProviderRefMock = vi.fn<(...args: any[]) => any>()
 const putBatchRequestRecordMock = vi.fn<(...args: any[]) => any>()
@@ -28,6 +29,7 @@ vi.mock("../config", () => ({
 
 vi.mock("@/utils/host/translate/execute-translate", () => ({
   executeTranslate: executeTranslateMock,
+  executeTranslateBatch: executeTranslateBatchMock,
 }))
 
 vi.mock("@/utils/content/summary", () => ({
@@ -80,7 +82,7 @@ function getRegisteredMessageHandler(name: string) {
   }): Promise<unknown> => await handler(message)
 }
 
-function localProviderRef(config: ProviderConfig) {
+function localProviderRef(config: TranslateProviderConfig) {
   return { kind: "local" as const, config }
 }
 
@@ -97,6 +99,13 @@ const googleProvider: ProviderConfig = {
   id: "google-translate-default",
   name: "Google Translate",
   provider: "google-translate",
+  enabled: true,
+}
+
+const microsoftProvider: ProviderConfig = {
+  id: "microsoft-translate-default",
+  name: "Microsoft Translator",
+  provider: "microsoft-translate",
   enabled: true,
 }
 
@@ -172,7 +181,7 @@ describe("translation queue helpers", () => {
     })
   })
 
-  it("routes only llm providers through the batch queue", async () => {
+  it("routes LLM and Microsoft providers through the batch queue", async () => {
     const { shouldUseBatchQueue } = await import("../translation-queues")
 
     const deeplProvider: ProviderConfig = {
@@ -193,8 +202,39 @@ describe("translation queue helpers", () => {
 
     expect(shouldUseBatchQueue(deeplProvider)).toBe(false)
     expect(shouldUseBatchQueue(deeplxProvider)).toBe(false)
+    expect(shouldUseBatchQueue(googleProvider)).toBe(false)
+    expect(shouldUseBatchQueue(microsoftProvider)).toBe(true)
     expect(shouldUseBatchQueue(llmProvider)).toBe(true)
   }, 15_000)
+
+  it("sends a Microsoft batch as one array request", async () => {
+    const { executeBatchTranslation } = await import("../translation-queues")
+    const promptResolver = async () => ({
+      systemPrompt: "Translate accurately",
+      prompt: "Source text",
+    })
+    executeTranslateBatchMock.mockResolvedValue(["一", "二"])
+
+    const dataList = ["one", "two"].map((text, index) => ({
+      text,
+      langConfig: DEFAULT_CONFIG.language,
+      provider: localProviderRef(microsoftProvider),
+      hash: `microsoft-${index}`,
+      scheduleAt: 0,
+      textFormat: "plain" as const,
+    }))
+
+    await expect(executeBatchTranslation(dataList, promptResolver)).resolves.toEqual(["一", "二"])
+
+    expect(executeTranslateBatchMock).toHaveBeenCalledWith(
+      ["one", "two"],
+      DEFAULT_CONFIG.language,
+      microsoftProvider,
+      promptResolver,
+      expect.objectContaining({ textFormat: "plain" }),
+    )
+    expect(executeTranslateMock).not.toHaveBeenCalled()
+  })
 
   it("registers translation handlers before queue configuration resolves", async () => {
     let resolveConfig!: (config: typeof DEFAULT_CONFIG) => void
