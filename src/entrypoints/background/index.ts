@@ -145,7 +145,13 @@ export default defineBackground({
     // context menu resolves i18n.t at registration time, so it must be created AFTER
     // initI18n or it freezes in the wrong language.
     void (async () => {
-      await backgroundReady
+      try {
+        await backgroundReady
+      } catch (error) {
+        // A broken config/i18n bootstrap must not also cost the context menus:
+        // they fall back to English titles, which is still usable.
+        log.error("Background init failed before creating context menus", { error })
+      }
       void initializeContextMenu()
     })()
 

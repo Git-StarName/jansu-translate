@@ -1,6 +1,7 @@
 import type { ContentScriptContext } from "#imports"
 import { getLocalConfig } from "@/utils/config/storage"
 import { initI18n } from "@/utils/i18n"
+import { createLogger } from "@/utils/logging/logger"
 import {
   clearEffectiveSiteControlUrl,
   getEffectiveSiteControlUrl,
@@ -8,6 +9,8 @@ import {
 } from "@/utils/site-control"
 import { ensureRemoteSiteRulesLoaded } from "@/utils/site-rules/active"
 import { bootstrapHostContent } from "./runtime"
+
+const log = createLogger("content-runtime/host")
 
 declare global {
   interface Window {
@@ -32,8 +35,15 @@ export async function runHostContent(ctx: ContentScriptContext) {
   }
 
   // Site rules resolve synchronously during translation, so the remote ones
-  // must be in place before anything can start it.
-  await Promise.all([initI18n(initialConfig?.uiLanguage), ensureRemoteSiteRulesLoaded()])
+  // must be in place before anything can start it. A failed i18n init must not
+  // take page translation down with it: the UI falls back to key strings, which
+  // is still usable, while no translation at all is not.
+  await Promise.all([
+    initI18n(initialConfig?.uiLanguage).catch((error) => {
+      log.error("Failed to initialize i18n; continuing with page translation", { error })
+    }),
+    ensureRemoteSiteRulesLoaded(),
+  ])
 
   await bootstrapHostContent(ctx, initialConfig)
 }

@@ -4,12 +4,14 @@ import { browser, storage } from "#imports"
 import { ANALYTICS_FEATURE, ANALYTICS_SURFACE } from "@/types/analytics"
 import { createFeatureUsageContext } from "@/utils/analytics"
 import { CONFIG_STORAGE_KEY } from "@/utils/constants/config"
+import { DEFAULT_CONFIG } from "@/utils/constants/config"
 import {
   getTranslationStateKey,
   parseTabIdFromStorageKey,
   TRANSLATION_STATE_KEY_PREFIX,
 } from "@/utils/constants/storage-keys"
 import {
+  getContextMenuItemTitle,
   getSelectionContextMenuItems,
   MENU_ID_SELECTION_CUSTOM_ACTION_PREFIX,
   MENU_ID_SELECTION_READ_ALOUD,
@@ -18,7 +20,6 @@ import {
   PAGE_CONTEXT_MENU_ITEM_FEATURES,
 } from "@/utils/context-menu"
 import { isFeatureOn, isShown } from "@/utils/features"
-import { i18n } from "@/utils/i18n"
 import { createLogger } from "@/utils/logging/logger"
 import { sendMessage } from "@/utils/message"
 import { ensureInitializedConfig } from "./config"
@@ -35,10 +36,14 @@ export function registerContextMenuListeners(waitUntilReady: () => Promise<void>
   // Listen for config changes to update context menu
   storage.watch<Config>(`local:${CONFIG_STORAGE_KEY}`, async (newConfig) => {
     if (newConfig) {
-      // On first start after an update, config migration writes the config before
-      // i18n is initialized; Chrome rejects a menu item with title "".
-      await waitUntilReady()
-      await updateContextMenuItems(newConfig)
+      try {
+        // On first start after an update, config migration writes the config before
+        // i18n is initialized; Chrome rejects a menu item with title "".
+        await waitUntilReady()
+        await updateContextMenuItems(newConfig)
+      } catch (error) {
+        log.error("Failed to update context menu after a config change", { error })
+      }
     }
   })
 
@@ -85,19 +90,44 @@ export function registerContextMenuListeners(waitUntilReady: () => Promise<void>
  * This can be called asynchronously after listeners are registered
  */
 export async function initializeContextMenu() {
-  // Ensure config is initialized before setting up context menu
-  const config = await ensureInitializedConfig()
-  if (!config) {
-    return
-  }
+  try {
+    // Ensure config is initialized before setting up context menu. A storage
+    // failure must not cost the menu entirely: defaults still describe the
+    // switch state and provider-independent labels.
+    let config: Config
+    try {
+      config = (await ensureInitializedConfig()) ?? DEFAULT_CONFIG
+    } catch (error) {
+      log.warn("Config unavailable while creating context menus; using defaults", { error })
+      config = DEFAULT_CONFIG
+    }
 
-  await updateContextMenuItems(config)
+    await updateContextMenuItems(config)
+  } catch (error) {
+    // A background that starts without menus is bad, but crashing here would
+    // also drop every other listener registered after this point.
+    log.error("Failed to initialize context menus", { error })
+  }
+}
+
+// `updateContextMenuItems` removes all items and recreates them. Two concurrent
+// runs — the initial setup and the config watcher, typically on a fresh install
+// where the config is written during startup — would interleave and race
+// `removeAll` against `create`, leaving no menu at all. Serialize them.
+let contextMenuUpdate: Promise<void> = Promise.resolve()
+
+function updateContextMenuItems(config: Config): Promise<void> {
+  contextMenuUpdate = contextMenuUpdate.then(
+    () => applyContextMenuItems(config),
+    () => applyContextMenuItems(config),
+  )
+  return contextMenuUpdate
 }
 
 /**
  * Update context menu items based on config
  */
-async function updateContextMenuItems(config: Config) {
+async function applyContextMenuItems(config: Config) {
   // Remove all existing menu items first
   await browser.contextMenus.removeAll()
 
@@ -105,7 +135,7 @@ async function updateContextMenuItems(config: Config) {
     if (isShown(config, PAGE_CONTEXT_MENU_ITEM_FEATURES)) {
       browser.contextMenus.create({
         id: MENU_ID_TRANSLATE,
-        title: i18n.t("contextMenu.translate"),
+        title: getContextMenuItemTitle("translate"),
         contexts: ["page"],
       })
     }
@@ -143,7 +173,9 @@ async function updateTranslateMenuTitle(tabId: number, enabled?: boolean) {
     }
 
     await browser.contextMenus.update(MENU_ID_TRANSLATE, {
-      title: isTranslated ? i18n.t("contextMenu.showOriginal") : i18n.t("contextMenu.translate"),
+      title: isTranslated
+        ? getContextMenuItemTitle("showOriginal")
+        : getContextMenuItemTitle("translate"),
     })
   } catch {
     // Menu item might not exist if translateEnabled is false

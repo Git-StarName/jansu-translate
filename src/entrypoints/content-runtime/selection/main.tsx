@@ -19,7 +19,7 @@ import { initI18n } from "@/utils/i18n"
 import { LocaleBoundary } from "@/utils/i18n/locale-boundary"
 import { registerBundledIcons } from "@/utils/iconify/bundled-icons"
 import { ensureIconifyBackgroundFetch } from "@/utils/iconify/setup-background-fetch"
-import { contentLocaleFor } from "@/utils/layout-host/labels"
+import { createLogger } from "@/utils/logging/logger"
 import { ShadowWrapperContext } from "@/utils/react-shadow-host/create-shadow-host"
 import { protectSelectAllShadowRoot } from "@/utils/select-all"
 import { insertShadowRootUIWrapperInto, keepShadowHostRendered } from "@/utils/shadow-root"
@@ -46,6 +46,8 @@ function HydrateAtoms({
 
 // eslint-disable-next-line import/no-mutable-exports
 export let shadowWrapper: HTMLElement | null = null
+
+const log = createLogger("content-runtime/selection")
 
 declare global {
   interface Window {
@@ -153,7 +155,9 @@ export async function runSelectionContent(ctx: ContentScriptContext) {
   // its schema carries a default.
   if (config?.glossary.enabled) primeGlossaryMatcher(config.language.targetCode)
 
-  await initI18n(config?.uiLanguage, config ? [contentLocaleFor(config.language.targetCode)] : [])
+  await initI18n(config?.uiLanguage).catch((error) => {
+    log.error("Failed to initialize i18n; continuing with the selection UI", { error })
+  })
 
   runWhenIdle(() => {
     if (!invalidated) void mountSelectionUI(ctx)

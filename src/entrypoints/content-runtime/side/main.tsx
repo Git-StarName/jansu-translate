@@ -19,6 +19,7 @@ import { runWhenIdle } from "@/utils/content-runtime/idle"
 import { SIDE_UI_CSS } from "@/utils/content-ui-css"
 import { initI18n } from "@/utils/i18n"
 import { LocaleBoundary } from "@/utils/i18n/locale-boundary"
+import { createLogger } from "@/utils/logging/logger"
 import { protectSelectAllShadowRoot } from "@/utils/select-all"
 import { insertShadowRootUIWrapperInto, keepShadowHostRendered } from "@/utils/shadow-root"
 import { isSiteEnabled } from "@/utils/site-control"
@@ -49,6 +50,8 @@ function HydrateAtoms({
 // eslint-disable-next-line import/no-mutable-exports
 export let shadowWrapper: HTMLElement | null = null
 
+const log = createLogger("content-runtime/side")
+
 // The floating button and side panel. Runs inside the shared content runtime,
 // which the loader content script imports (see entrypoints/content-runtime).
 export async function runSideContent(ctx: ContentScriptContext) {
@@ -70,7 +73,9 @@ export async function runSideContent(ctx: ContentScriptContext) {
     return
   }
 
-  await initI18n(config.uiLanguage)
+  await initI18n(config.uiLanguage).catch((error) => {
+    log.error("Failed to initialize i18n; continuing with the floating button", { error })
+  })
 
   const themeMode = await getLocalThemeMode()
   let invalidated = false

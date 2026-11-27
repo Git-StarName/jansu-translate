@@ -55,7 +55,10 @@ export async function getLocalConfig(): Promise<Config | null> {
   registerCacheInvalidation()
   pendingConfig = readLocalConfig()
     .then((value) => {
-      if (cacheEnabled) cachedConfig = { value }
+      // A missing config is a real state (fresh install before the background
+      // writes it), but caching it would pin every later reader to null until
+      // a storage event arrives. Leave null uncached so the next call retries.
+      if (cacheEnabled && value) cachedConfig = { value }
       return value
     })
     .finally(() => {

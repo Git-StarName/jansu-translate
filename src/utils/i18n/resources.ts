@@ -1,5 +1,16 @@
 /// <reference types="@modyfi/vite-plugin-yaml/modules" />
+import type { Resource } from "i18next"
 import type { SupportedUiLocale } from "./locales"
+import az from "@/locales/az.yml"
+import en from "@/locales/en.yml"
+import es from "@/locales/es.yml"
+import ja from "@/locales/ja.yml"
+import ko from "@/locales/ko.yml"
+import ru from "@/locales/ru.yml"
+import tr from "@/locales/tr.yml"
+import vi from "@/locales/vi.yml"
+import zhCN from "@/locales/zh-CN.yml"
+import zhTW from "@/locales/zh-TW.yml"
 
 export type { SupportedUiLocale } from "./locales"
 export { DEFAULT_UI_LOCALE, SUPPORTED_UI_LOCALES } from "./locales"
@@ -9,27 +20,8 @@ interface LocaleTree {
 }
 
 /**
- * Locale bundles load on demand. Every entrypoint used to import all ten YAML
- * files, so each page paid for translations it would never show; a dynamic
- * import per locale turns them into separate chunks and only the active UI
- * locale (plus any preloaded content locale) is fetched.
- */
-const LOCALE_LOADERS: Record<SupportedUiLocale, () => Promise<{ default: LocaleTree }>> = {
-  az: () => import("@/locales/az.yml"),
-  en: () => import("@/locales/en.yml"),
-  es: () => import("@/locales/es.yml"),
-  ja: () => import("@/locales/ja.yml"),
-  ko: () => import("@/locales/ko.yml"),
-  ru: () => import("@/locales/ru.yml"),
-  tr: () => import("@/locales/tr.yml"),
-  vi: () => import("@/locales/vi.yml"),
-  "zh-CN": () => import("@/locales/zh-CN.yml"),
-  "zh-TW": () => import("@/locales/zh-TW.yml"),
-}
-
-/**
- * Convert WXT-style positional substitutions to i18next interpolation, applied
- * to every string leaf at build time:
+ * Convert WXT-style positional substitutions to i18next interpolation, applied to
+ * every string leaf at build time:
  *   - `$$`      → literal `$`   (WXT escape; none currently in the YAML, handled anyway)
  *   - `$1`..`$9`→ `{{0}}`..`{{8}}` (0-indexed to match the facade's array mapping)
  *
@@ -51,29 +43,30 @@ function convertTree(node: LocaleTree): LocaleTree {
   return out
 }
 
-const loadedTrees = new Map<SupportedUiLocale, LocaleTree>()
-const pendingTrees = new Map<SupportedUiLocale, Promise<LocaleTree>>()
-
-/** Load one locale's translation tree, at most once per JS context. */
-export async function loadLocaleTree(locale: SupportedUiLocale): Promise<LocaleTree> {
-  const loaded = loadedTrees.get(locale)
-  if (loaded) return loaded
-
-  const pending = pendingTrees.get(locale)
-  if (pending) return pending
-
-  const promise = LOCALE_LOADERS[locale]().then(
-    ({ default: tree }) => {
-      const converted = convertTree(tree)
-      loadedTrees.set(locale, converted)
-      pendingTrees.delete(locale)
-      return converted
-    },
-    (error) => {
-      pendingTrees.delete(locale)
-      throw error
-    },
-  )
-  pendingTrees.set(locale, promise)
-  return promise
+const rawResources: Record<SupportedUiLocale, LocaleTree> = {
+  az,
+  en,
+  es,
+  ja,
+  ko,
+  ru,
+  tr,
+  vi,
+  "zh-CN": zhCN,
+  "zh-TW": zhTW,
 }
+
+/**
+ * i18next resource bundle: `{ [locale]: { translation: <nested string tree> } }`.
+ * Single default namespace ("translation"); keys are traversed with keySeparator ".".
+ *
+ * These stay statically imported. An MV3 background service worker cannot load
+ * a dynamically imported chunk on demand, and the content runtime starts several
+ * parts in one page context at once; lazy locale chunks made both paths depend
+ * on an async import at startup, which is exactly what dropped the context menu
+ * and page translation. The bundle size cost is worth a runtime that always has
+ * its strings.
+ */
+export const resources: Resource = Object.fromEntries(
+  Object.entries(rawResources).map(([lng, tree]) => [lng, { translation: convertTree(tree) }]),
+)

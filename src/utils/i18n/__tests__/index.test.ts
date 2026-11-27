@@ -6,9 +6,9 @@ vi.unmock("@/utils/i18n")
 
 vi.mock("@/utils/i18n/resources", async () => ({
   ...(await vi.importActual<typeof import("@/utils/i18n/locales")>("@/utils/i18n/locales")),
-  loadLocaleTree: async (locale: string) => {
-    const resources: Record<string, unknown> = {
-      en: {
+  resources: {
+    en: {
+      translation: {
         noAPIKeyConfig: { warningWithLink: { page: "page" } },
         options: {
           apiProviders: {
@@ -23,11 +23,12 @@ vi.mock("@/utils/i18n/resources", async () => ({
           },
         },
       },
-      ru: {
+    },
+    ru: {
+      translation: {
         noAPIKeyConfig: { warningWithLink: { page: "" } },
       },
-    }
-    return resources[locale] ?? {}
+    },
   },
 }))
 
@@ -58,5 +59,18 @@ describe("i18n.t", () => {
 
   it("returns an empty string for a key missing in every locale", () => {
     expect(i18n.t("noAPIKeyConfig.warning")).toBe("")
+  })
+
+  it("survives concurrent entrypoints initializing at the same time", async () => {
+    vi.resetModules()
+    const { i18n: freshI18n, initI18n: freshInitI18n } = await import("@/utils/i18n")
+
+    // The content runtime boots host, selection and side parts together; before
+    // the shared init promise they raced into addResourceBundle before init and
+    // the losers crashed, taking page translation down with them.
+    await expect(
+      Promise.all([freshInitI18n("en"), freshInitI18n("en"), freshInitI18n("zh-CN")]),
+    ).resolves.toEqual([undefined, undefined, undefined])
+    expect(freshI18n.t("noAPIKeyConfig.warningWithLink.page")).toBe("page")
   })
 })

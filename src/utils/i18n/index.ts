@@ -3,7 +3,7 @@ import type { SupportedUiLocale } from "./resources"
 import type { UiLanguage } from "@/types/config/config"
 import i18next, { changeLanguage, getFixedT, init, t as translate } from "i18next"
 import { resolveUiLocale } from "./locale-map"
-import { DEFAULT_UI_LOCALE, loadLocaleTree, SUPPORTED_UI_LOCALES } from "./resources"
+import { DEFAULT_UI_LOCALE, resources, SUPPORTED_UI_LOCALES } from "./resources"
 
 /**
  * Runtime-switchable i18n facade.
@@ -18,9 +18,11 @@ import { DEFAULT_UI_LOCALE, loadLocaleTree, SUPPORTED_UI_LOCALES } from "./resou
  *        │ explicit → passthrough                      │
  *        └───────── initI18n() / setUiLanguage() ──────┘
  *
- * Resources load lazily per locale (see `resources.ts`), so `initI18n` awaits
- * the active bundle before the first render; a locale switch loads the next
- * bundle before `changeLanguage` paints it.
+ * Resources for every supported locale are bundled (see `resources.ts` for why
+ * dynamic locale chunks are not used), so `init`/`changeLanguage` complete
+ * without a network or module load. The content runtime runs several parts in
+ * one JS context and each calls `initI18n`; they share one in-flight promise so
+ * only the first call initializes i18next.
  */
 
 type Substitution = string | number
@@ -48,9 +50,10 @@ type FacadeT = <K extends I18nKey>(
     : [substitutions: SubstitutionTuple<GeneratedI18nStructure[K]["substitutions"]>]
 ) => string
 
-let initialized = false
+let initPromise: Promise<void> | null = null
 
 const I18NEXT_OPTIONS = {
+  resources,
   fallbackLng: DEFAULT_UI_LOCALE,
   supportedLngs: false as const, // we always pass a resolved, supported locale
   keySeparator: ".",
@@ -74,54 +77,34 @@ const I18NEXT_OPTIONS = {
 } as const
 
 /**
- * Add a loaded locale to the running i18next instance. `addResourceBundle` is
- * a no-op when the bundle is already there, so repeated calls are cheap.
- */
-async function ensureResourceBundle(locale: SupportedUiLocale): Promise<void> {
-  if (i18next.hasResourceBundle(locale, "translation")) return
-  const tree = await loadLocaleTree(locale)
-  i18next.addResourceBundle(locale, "translation", tree, true, true)
-}
-
-/**
  * Initialize the i18next singleton for the current JS context. Call once per
  * entrypoint (background, popup, options, each content script) after config is
- * loaded, before render. Idempotent — a second call just switches the language
- * if it differs.
+ * loaded, before render.
  *
- * `preloadLocales` covers text that follows a language setting rather than the
- * UI language (a result card's labels follow the target language); loading it
- * here keeps those synchronous lookups from falling back to English.
+ * Safe to call concurrently: every caller awaits the same `initPromise`, then a
+ * differing `uiLanguage` is applied with `changeLanguage` (resources are already
+ * bundled, so switching never needs another load).
  */
-export async function initI18n(
-  uiLanguage: UiLanguage = "auto",
-  preloadLocales: readonly SupportedUiLocale[] = [],
-): Promise<void> {
+export async function initI18n(uiLanguage: UiLanguage = "auto"): Promise<void> {
   const lng = resolveUiLocale(uiLanguage)
-  if (initialized) {
-    await Promise.all([lng, ...preloadLocales].map(ensureResourceBundle))
-    if (i18next.language !== lng) {
-      await changeLanguage(lng)
-    }
-    return
+  if (!initPromise) {
+    initPromise = init({ ...I18NEXT_OPTIONS, lng }).then(() => undefined)
+    // Let a failed init be retried by a later caller instead of being cached as
+    // rejected forever (an entrypoint that recovers still needs its strings).
+    initPromise.catch(() => {
+      initPromise = null
+    })
   }
-  initialized = true
-
-  const localesToLoad = [...new Set([DEFAULT_UI_LOCALE, lng, ...preloadLocales])]
-  const bundles = await Promise.all(
-    localesToLoad.map(async (locale) => [locale, await loadLocaleTree(locale)] as const),
-  )
-  const resources = Object.fromEntries(
-    bundles.map(([locale, tree]) => [locale, { translation: tree }]),
-  )
-  await init({ ...I18NEXT_OPTIONS, resources, lng })
+  await initPromise
+  if (i18next.language !== lng) {
+    await changeLanguage(lng)
+  }
 }
 
-/** Switch the active UI language, loading its bundle first. */
+/** Switch the active UI language. */
 export async function setUiLanguage(uiLanguage: UiLanguage): Promise<void> {
-  const lng = resolveUiLocale(uiLanguage)
-  await ensureResourceBundle(lng)
-  await changeLanguage(lng)
+  if (initPromise) await initPromise
+  await changeLanguage(resolveUiLocale(uiLanguage))
 }
 
 /**

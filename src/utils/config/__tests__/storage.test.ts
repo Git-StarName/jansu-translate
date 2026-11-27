@@ -48,6 +48,17 @@ describe("config storage cache", () => {
     expect(storageMock.getItem).toHaveBeenCalledTimes(1)
   })
 
+  it("does not pin a config that was missing during startup", async () => {
+    const { getLocalConfig } = await import("../storage")
+    storageMock.getItem.mockResolvedValueOnce(null)
+
+    await expect(getLocalConfig()).resolves.toBeNull()
+
+    storageMock.getItem.mockResolvedValueOnce(DEFAULT_CONFIG)
+    await expect(getLocalConfig()).resolves.not.toBeNull()
+    expect(storageMock.getItem).toHaveBeenCalledTimes(2)
+  })
+
   it("drops the cached value when another context writes the config", async () => {
     const { getLocalConfig } = await import("../storage")
     await getLocalConfig()

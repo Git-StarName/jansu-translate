@@ -112,6 +112,24 @@ describe("background context menu", () => {
     })
   })
 
+  it("still creates menu items with English titles when i18n has no strings yet", async () => {
+    i18n.t = vi.fn<(...args: any[]) => any>(() => "") as typeof i18n.t
+    ensureInitializedConfigMock.mockResolvedValue(createConfig(true))
+
+    await initializeContextMenu()
+
+    expect(browser.contextMenus.create).toHaveBeenNthCalledWith(1, {
+      id: MENU_ID_TRANSLATE,
+      title: "Translate",
+      contexts: ["page"],
+    })
+    expect(browser.contextMenus.create).toHaveBeenNthCalledWith(2, {
+      id: MENU_ID_SELECTION_TRANSLATE,
+      title: 'Translate "%s"',
+      contexts: ["selection"],
+    })
+  })
+
   it("creates custom action items inline for enabled custom actions", async () => {
     const config = createConfig(true)
     config.selectionToolbar.customActions = [
