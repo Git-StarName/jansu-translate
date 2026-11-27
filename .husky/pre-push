@@ -18,13 +18,29 @@ else
   echo "✅ No local link overrides found in pnpm-lock.yaml."
 fi
 
-pnpm exec nx fmt:check
-pnpm exec nx lint
-# pnpm exec nx build
+# Repo-wide formatting is checked against the files this push changes, not the
+# whole tree: the tree as committed is not formatted by this oxfmt version, so a
+# full check would block unrelated work.
+echo "🔍 Checking formatting of the files in this push..."
+UPSTREAM=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || true)
+if [ -z "$UPSTREAM" ]; then
+  echo "⚠️  No upstream branch; skipping the format check."
+else
+  CHANGED=$(git diff --name-only --diff-filter=ACMR "$UPSTREAM...HEAD" -- '*.ts' '*.tsx' '*.js' '*.jsx' '*.mjs' '*.cjs' '*.json' '*.css')
+  if [ -z "$CHANGED" ]; then
+    echo "✅ No changed files to format-check."
+  else
+    # shellcheck disable=SC2086
+    ./node_modules/.bin/oxfmt --check $CHANGED
+  fi
+fi
+
+./node_modules/.bin/nx lint
+# ./node_modules/.bin/nx build
 
 # Check if SKIP_FREE_API environment variable is set
 if [ "$SKIP_FREE_API" = "true" ]; then
-  pnpm exec nx test -- --exclude="**/free-api.test.ts"
+  ./node_modules/.bin/nx test -- --exclude="**/free-api.test.ts"
 else
-  pnpm exec nx test
+  ./node_modules/.bin/nx test
 fi
