@@ -30,7 +30,6 @@ import {
 } from "@/utils/site-control"
 import { queryClient } from "@/utils/tanstack-query"
 import { getLocalThemeMode } from "@/utils/theme"
-import { urlMatchesPattern } from "@/utils/url-pattern"
 import App from "./app"
 
 function HydrateAtoms({
@@ -121,20 +120,6 @@ export async function runSelectionContent(ctx: ContentScriptContext) {
   const config = await getLocalConfig()
   const siteControlUrl = getEffectiveSiteControlUrl(window.location.href)
   if (!isSiteEnabled(siteControlUrl, config)) {
-    window.__JANSU_SELECTION_INJECTED__ = false
-    clearEffectiveSiteControlUrl()
-    return
-  }
-
-  // The loader already skips the whole runtime for these, but a stale config
-  // or a programmatic injection can still land here.
-  if (
-    config &&
-    (!config.selectionToolbar.enabled ||
-      config.selectionToolbar.disabledSelectionToolbarPatterns.some((pattern) =>
-        urlMatchesPattern(window.location.href, pattern),
-      ))
-  ) {
     window.__JANSU_SELECTION_INJECTED__ = false
     clearEffectiveSiteControlUrl()
     return

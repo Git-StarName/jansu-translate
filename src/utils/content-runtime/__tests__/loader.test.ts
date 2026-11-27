@@ -122,16 +122,10 @@ describe("selectPartsToRun", () => {
     expect(getTopPageUrl).not.toHaveBeenCalled()
   })
 
-  it("leaves the selection UI and floating button out while they are switched off", async () => {
+  it("runs the selection part even when the toolbar is switched off", async () => {
+    // It also carries input translation, read-aloud and the corner toasts.
     const config = configWith({})
     config.selectionToolbar.enabled = false
-    config.floatingButton.enabled = false
-    await storeConfig(config)
-
-    expect(await selectPartsToRun(["host", "selection", "side"])).toEqual(["host"])
-
-    config.selectionToolbar.enabled = true
-    config.floatingButton.enabled = true
     await storeConfig(config)
 
     expect(await selectPartsToRun(["host", "selection", "side"])).toEqual([

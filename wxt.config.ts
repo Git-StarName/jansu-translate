@@ -63,6 +63,23 @@ export default defineConfig({
   hooks: {
     "vite:build:extendConfig": (entrypoints, viteConfig) => {
       const entrypoint = entrypoints.length === 1 ? entrypoints[0] : undefined
+
+      // No module preloading in the build that carries the background. Vite
+      // wraps every dynamic `import()` in a helper that reads the DOM
+      // (`meta[property=csp-nonce]`, `getElementsByTagName("link")`,
+      // `document.head.appendChild`) as soon as the imported chunk has JS
+      // dependencies. `providers/model.ts` and `api/ai.ts` import the AI SDK and
+      // each provider package on demand, and the background is an MV3 service
+      // worker with no DOM, so every LLM translation died with
+      // "document is not defined" — which the page showed as a 500. With
+      // preloading off, only CSS dependencies are preloaded, and these chunks
+      // have none, so the DOM code never runs. The extension pages built with
+      // the background only lose a prefetch hint. The content runtime is a
+      // separate build with a real document and keeps the default.
+      if (entrypoints.some((candidate) => candidate.type === "background")) {
+        viteConfig.build = { ...viteConfig.build, modulePreload: false }
+      }
+
       if (entrypoint?.type === "unlisted-script" && entrypoint.name === CONTENT_RUNTIME_NAME) {
         if (viteConfig.build?.lib) viteConfig.build.lib.formats = ["es"]
         const output = viteConfig.build?.rollupOptions?.output

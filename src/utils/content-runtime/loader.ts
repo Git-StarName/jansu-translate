@@ -43,21 +43,14 @@ function isFrameSiteEnabledByStoredConfig(
 }
 
 // Subtitles run in every frame of a video site, so with them off for this
-// frame's site the loader spares the frame the import. The selection toolbar
-// and floating button do the same when switched off: importing React for a UI
-// that would render nothing is the largest avoidable cost on a page. The other
-// parts check their own switches once loaded.
+// frame's site the loader spares the frame the import. The other parts check
+// their own switches once loaded — the selection part also carries input
+// translation, read-aloud and the corner toasts, so it must run even when the
+// toolbar itself is switched off.
 function isSwitchedOff(part: ContentRuntimePart, config: Config | null) {
-  if (part === "subtitles") {
-    return isSubtitlesOffOnHost(config?.videoSubtitles, window.location.hostname)
-  }
-  if (part === "selection") {
-    return config?.selectionToolbar?.enabled === false
-  }
-  if (part === "side") {
-    return config?.floatingButton?.enabled === false
-  }
-  return false
+  return (
+    part === "subtitles" && isSubtitlesOffOnHost(config?.videoSubtitles, window.location.hostname)
+  )
 }
 
 /** The parts worth importing the runtime for in this document: none on a disabled site. */
