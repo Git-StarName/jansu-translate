@@ -83,7 +83,11 @@ class Cdp {
       else pending.resolve(message.result)
       return
     }
-    for (const listener of this.#listeners.get(message.method) ?? []) listener(message.params)
+    // Carry `sessionId` into the params so a session-scoped listener (a worker's
+    // exceptions) can tell its own events from another target's.
+    for (const listener of this.#listeners.get(message.method) ?? []) {
+      listener({ ...message.params, sessionId: message.sessionId })
+    }
   }
 
   send(method, params = {}, sessionId) {
@@ -110,6 +114,9 @@ class Cdp {
 const chromeArguments = [
   `--load-extension=${extensionDir}`,
   `--disable-extensions-except=${extensionDir}`,
+  // Edge and Chrome both ship background extensions; without this the worker
+  // search can attach to theirs instead of the one under test.
+  "--disable-component-extensions-with-background-pages",
   `--user-data-dir=${profileDir}`,
   "--no-first-run",
   "--no-default-browser-check",
@@ -143,11 +150,18 @@ async function waitForPort() {
 }
 
 async function waitForWorker(cdp) {
+  // Without discovery, service worker targets are not reported at all.
+  await cdp.send("Target.setDiscoverTargets", { discover: true })
   while (Date.now() < deadline) {
     const { targetInfos } = await cdp.send("Target.getTargets")
-    const worker = targetInfos.find(
-      (target) => target.type === "service_worker" && target.url.startsWith("chrome-extension://"),
-    )
+    // The browser ships extension workers of its own (Edge's `thunk.js` among
+    // them); ours is the one the manifest declares: background.js at the root.
+    const worker = targetInfos.find((target) => {
+      if (target.type !== "service_worker" || !target.url.startsWith("chrome-extension://")) {
+        return false
+      }
+      return new URL(target.url).pathname === "/background.js"
+    })
     if (worker) return worker
     await sleep(100)
   }
@@ -170,11 +184,22 @@ try {
     flatten: true,
   })
 
+  // Listen BEFORE the worker is allowed to run: enable afterwards and an exception
+  // thrown while its module graph evaluates — the v2.1.0-v2.1.2 failure — is gone
+  // before anything is listening.
   const exceptions = []
   cdp.on("Runtime.exceptionThrown", (params) => {
-    if (params.sessionId === sessionId) exceptions.push(params.exceptionDetails.text)
+    if (params.sessionId === sessionId) {
+      exceptions.push(
+        params.exceptionDetails.exception?.description ?? params.exceptionDetails.text,
+      )
+    }
   })
   await cdp.send("Runtime.enable", {}, sessionId)
+
+  // Attaching a debugger to a service worker pauses it before its first line, so
+  // the script has not run and its globals (`chrome`, `self`) do not exist yet.
+  await cdp.send("Runtime.runIfWaitingForDebugger", {}, sessionId)
 
   const evaluate = async (expression) => {
     const { result, exceptionDetails } = await cdp.send(
@@ -182,9 +207,32 @@ try {
       { expression, awaitPromise: true, returnByValue: true },
       sessionId,
     )
-    if (exceptionDetails) throw new Error(exceptionDetails.text)
+    if (exceptionDetails) {
+      const { text, exception } = exceptionDetails
+      throw new Error(
+        `${expression} -> ${text}${exception?.description ? `: ${exception.description}` : ""}`,
+      )
+    }
     return result.value
   }
+
+  // The execution context is announced before the worker's own bindings are
+  // installed, so `chrome` exists at an unpredictable moment after it. Poll for
+  // the binding rather than sleeping a fixed amount: too early reads an empty
+  // global, too late pays a second on every run.
+  let workerGlobalsReady = false
+  for (let waited = 0; waited < 15000; waited += 100) {
+    try {
+      if ((await evaluate("typeof chrome")) === "object") {
+        workerGlobalsReady = true
+        break
+      }
+    } catch {
+      // the context may not exist yet; keep polling
+    }
+    await sleep(100)
+  }
+  check("the worker's extension bindings are installed", workerGlobalsReady)
 
   const version = await evaluate("chrome.runtime.getManifest().version")
   check("the worker reports the packaged version", version === expectedVersion, `got ${version}`)
@@ -205,7 +253,13 @@ try {
 } finally {
   cdp?.close()
   chrome.kill("SIGKILL")
-  rmSync(profileDir, { recursive: true, force: true })
+  // Windows keeps a handle on the profile for a moment after the process dies;
+  // a leftover temp directory is not worth failing an otherwise passing run.
+  try {
+    rmSync(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  } catch {
+    // leave it to the OS temp cleanup
+  }
 }
 
 for (const { name, ok, detail } of checks) {
