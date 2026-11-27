@@ -41,11 +41,15 @@ describe("context menu preview", () => {
         })[key] ?? key,
     ) as typeof i18n.t
     // The extension's name in the browser's language, as the manifest gets it.
-    vi.spyOn(browser.i18n, "getMessage").mockReturnValue("Jansu Translate - AI Translation & Flashcards")
+    vi.spyOn(browser.i18n, "getMessage").mockReturnValue(
+      "Jansu Translate - AI Translation & Flashcards",
+    )
   })
 
   it("names Jansu Translate's submenu as the browser does, in the browser's language", () => {
-    const getMessage = vi.spyOn(browser.i18n, "getMessage").mockReturnValue("Jansu Translate (browser)")
+    const getMessage = vi
+      .spyOn(browser.i18n, "getMessage")
+      .mockReturnValue("Jansu Translate (browser)")
 
     render(<ContextMenuPreview />)
 

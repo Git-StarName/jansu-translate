@@ -274,7 +274,6 @@ export function SelectionCustomActionProvider({ children }: { children: ReactNod
         onAnchorChange={setAnchor}
         actionsRef={popoverActionsRef}
         onReuseRequest={handleReuseRequest}
-        
       >
         <SelectionPopover.Content
           key={customActionRequest?.sessionKey ?? 0}

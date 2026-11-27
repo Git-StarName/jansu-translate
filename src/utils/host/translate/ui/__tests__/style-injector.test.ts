@@ -135,9 +135,7 @@ describe("style-injector", () => {
 
     await ensureSiteRuleCSS(document, ".line-clamped { -webkit-line-clamp: unset; }")
 
-    const siteRuleStyle = document.head.querySelector<HTMLStyleElement>(
-      "#jansu-site-rule-styles",
-    )
+    const siteRuleStyle = document.head.querySelector<HTMLStyleElement>("#jansu-site-rule-styles")
     expect(siteRuleStyle).not.toBeNull()
     expect(siteRuleStyle?.textContent).toContain("line-clamp")
 

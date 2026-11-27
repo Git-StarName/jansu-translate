@@ -96,7 +96,9 @@ describe("SubtitleWordTokens", () => {
     config.selectionToolbar.builtInActions.sentenceAnalysis.enabled = false
     config.selectionToolbar.builtInActions.dictionary.enabled = false
     subtitlesStore.set(configAtom, config)
-    subtitlesStore.set(sourceTrackAtom, [{ text: "You can see the blood run.", start: 0, end: 5000 }])
+    subtitlesStore.set(sourceTrackAtom, [
+      { text: "You can see the blood run.", start: 0, end: 5000 },
+    ])
     subtitlesStore.set(currentTimeMsAtom, 1000)
 
     const { container } = render(
@@ -104,8 +106,6 @@ describe("SubtitleWordTokens", () => {
         <SubtitleWordTokens />
       </Provider>,
     )
-    expect(
-      container.querySelectorAll<HTMLElement>('[data-slot="subtitle-word"]'),
-    ).toHaveLength(0)
+    expect(container.querySelectorAll<HTMLElement>('[data-slot="subtitle-word"]')).toHaveLength(0)
   })
 })

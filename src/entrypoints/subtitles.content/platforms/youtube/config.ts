@@ -57,7 +57,6 @@ const YOUTUBE_MODE_CONFIGS: Record<YoutubeMode, PlatformConfig> = {
     getVideoId: getYoutubeVideoId,
 
     isAdPlaying: isYoutubeAdPlaying,
-
   },
 
   embed: {
@@ -85,7 +84,6 @@ const YOUTUBE_MODE_CONFIGS: Record<YoutubeMode, PlatformConfig> = {
     getVideoId: getYoutubeVideoId,
 
     isAdPlaying: isYoutubeAdPlaying,
-
   },
 
   shorts: {
@@ -113,7 +111,6 @@ const YOUTUBE_MODE_CONFIGS: Record<YoutubeMode, PlatformConfig> = {
     getVideoId: getYoutubeVideoId,
 
     isAdPlaying: isYoutubeAdPlaying,
-
   },
 }
 

@@ -248,10 +248,7 @@ async function translateSingleSubtitle(
 
 export type SubtitlesProviderResolution<
   Ref extends SerializableProviderRef = SerializableProviderRef,
-> =
-  | { status: "ok"; ref: Ref }
-  | { status: "notPromptable" }
-  | { status: "none" }
+> = { status: "ok"; ref: Ref } | { status: "notPromptable" } | { status: "none" }
 
 /** Reports without announcing, so callers can tell a plan/quota refusal from "nothing selected". */
 export async function resolveSubtitlesProvider(

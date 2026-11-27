@@ -3,8 +3,7 @@
  * math CSS (KaTeX, MathJax, MathML) keeps rendering them. `:where()` adds no
  * specificity, so prose cascades exactly as before. */
 .jansu-translated-content-wrapper,
-.jansu-translated-content-wrapper
-  *:not(:where(.jansu-inline-atom, .jansu-inline-atom *)) {
+.jansu-translated-content-wrapper *:not(:where(.jansu-inline-atom, .jansu-inline-atom *)) {
   overflow-wrap: anywhere;
   word-break: normal;
   user-select: text;

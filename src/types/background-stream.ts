@@ -34,12 +34,11 @@ interface BaseBackgroundStreamSerializablePayload {
   providerOptions?: Record<string, Record<string, JSONValue>>
 }
 
-export type BackgroundStreamTextSerializablePayload =
-  BaseBackgroundStreamSerializablePayload & {
-    providerKind: "local"
-    /** Model and generation settings captured with the caller's cache identity. */
-    providerConfig?: LLMProviderConfig
-  }
+export type BackgroundStreamTextSerializablePayload = BaseBackgroundStreamSerializablePayload & {
+  providerKind: "local"
+  /** Model and generation settings captured with the caller's cache identity. */
+  providerConfig?: LLMProviderConfig
+}
 
 export interface BackgroundStructuredObjectOutputField {
   name: string

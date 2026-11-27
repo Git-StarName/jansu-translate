@@ -1,8 +1,4 @@
-import type {
-  AnalyticsFeature,
-  FeatureUsageContext,
-  SurfaceByFeature,
-} from "@/types/analytics"
+import type { AnalyticsFeature, FeatureUsageContext, SurfaceByFeature } from "@/types/analytics"
 
 /**
  * Compatibility surface for callers that still build feature context.

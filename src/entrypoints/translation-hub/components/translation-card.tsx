@@ -46,9 +46,7 @@ export function TranslationCard({
   const { play, stop, isFetching, isPlaying } = useTextToSpeech(ANALYTICS_SURFACE.TRANSLATION_HUB)
 
   const provider = resolveProviderRefForCapability("pageTranslation", providersConfig, providerId)
-  const providerLogo = provider
-    ? PROVIDER_ITEMS[provider.config.provider].logo(theme)
-    : undefined
+  const providerLogo = provider ? PROVIDER_ITEMS[provider.config.provider].logo(theme) : undefined
 
   // Track request IDs to ignore stale responses from slow providers
   const requestIdRef = useRef(0)
@@ -80,12 +78,9 @@ export function TranslationCard({
       if (abortController.signal.aborted) return undefined
 
       const promptResolver = async (targetLang: string, input: string) =>
-        getTranslatePromptFromConfig(
-          { customPromptsConfig: req.promptConfig },
-          targetLang,
-          input,
-          { glossaryTerms },
-        )
+        getTranslatePromptFromConfig({ customPromptsConfig: req.promptConfig }, targetLang, input, {
+          glossaryTerms,
+        })
 
       const result = await executeTranslate(
         preparedText,

@@ -47,9 +47,7 @@ export function LlmFeatureStatusList({
         const providerId = FEATURE_PROVIDER_DEFS[featureKey].getProviderId(config)
         const providerRef = resolveProviderRefForCapability(featureKey, providersConfig, providerId)
         const featureName = i18n.t(getFeatureLabelI18nKey(featureKey))
-        const hasLLMProvider = providerRef
-          ? canResolvedProviderRefGenerateText(providerRef)
-          : false
+        const hasLLMProvider = providerRef ? canResolvedProviderRefGenerateText(providerRef) : false
 
         return {
           featureKey,

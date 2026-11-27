@@ -158,7 +158,10 @@ describe("feature providers", () => {
       const result = computeSelectionToolbarCustomActionFallbacksAfterDeletion(
         "deleted-provider",
         config,
-        [{ ...getProviderById("openai-default"), enabled: false }, getProviderById("deepseek-default")],
+        [
+          { ...getProviderById("openai-default"), enabled: false },
+          getProviderById("deepseek-default"),
+        ],
       )
 
       expect(result?.customActions).toEqual([

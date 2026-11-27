@@ -175,7 +175,10 @@ export function computeSelectionToolbarCustomActionFallbacksAfterDeletion(
     return null
   }
 
-  const fallbackProviderId = getUsableProviderIdsForCapability("customAction", remainingProviders)[0]
+  const fallbackProviderId = getUsableProviderIdsForCapability(
+    "customAction",
+    remainingProviders,
+  )[0]
   if (!fallbackProviderId) {
     return null
   }

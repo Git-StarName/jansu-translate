@@ -22,9 +22,7 @@ export function classifyResolvedProvider(
   return UNKNOWN
 }
 
-export function classifySerializedProvider(
-  _provider: unknown,
-): FeatureProviderAnalytics {
+export function classifySerializedProvider(_provider: unknown): FeatureProviderAnalytics {
   return UNKNOWN
 }
 

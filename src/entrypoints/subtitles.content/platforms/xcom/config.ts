@@ -3,10 +3,7 @@ import {
   DEFAULT_CONTROLS_HEIGHT,
   XCOM_PLAYER_CONTAINER_SELECTOR,
 } from "@/utils/constants/subtitles"
-import {
-  getCurrentXcomVideoId,
-  getCurrentXcomVideoUrl,
-} from "./dom"
+import { getCurrentXcomVideoId, getCurrentXcomVideoUrl } from "./dom"
 
 export function getXcomConfig(): PlatformConfig {
   return {

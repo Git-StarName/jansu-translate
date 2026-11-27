@@ -165,9 +165,7 @@ describe("google translate adapter", () => {
     })
 
     it("accepts self-closing placeholders and drops indexes it never sent", async () => {
-      mockTranslateResponse(
-        `<span data-jansu-run="0"/>[介绍]<span data-jansu-run="9"></span>介绍`,
-      )
+      mockTranslateResponse(`<span data-jansu-run="0"/>[介绍]<span data-jansu-run="9"></span>介绍`)
 
       const result = await googleTranslate("---[INTRODUCTION]", "en", "zh-CN")
 

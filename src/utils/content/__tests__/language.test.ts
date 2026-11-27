@@ -72,5 +72,4 @@ describe("detectLanguageWithSource", () => {
 
     await expect(`${lines.join("\n")}\n`).toMatchFileSnapshot("./__snapshots__/franc-languages.txt")
   })
-
 })

@@ -109,4 +109,3 @@ describe("iframe selection trigger", () => {
     expect(requestRuntime).toHaveBeenCalledTimes(1)
   })
 })
-

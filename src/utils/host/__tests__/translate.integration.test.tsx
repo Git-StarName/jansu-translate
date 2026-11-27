@@ -226,9 +226,7 @@ describe("translate", () => {
           await removeOrShowPageTranslation(mode)
 
           expect(host.querySelector("svg")).toBeNull()
-          expect(host.querySelector("[data-jansu-latexml-text-box]")?.contains(source)).toBe(
-            true,
-          )
+          expect(host.querySelector("[data-jansu-latexml-text-box]")?.contains(source)).toBe(true)
           expect(translateTextForPage).toHaveBeenCalled()
           expect(host.textContent).toContain(MOCK_TRANSLATION)
           expect(host.textContent?.includes("Abstract")).toBe(mode === "bilingual")

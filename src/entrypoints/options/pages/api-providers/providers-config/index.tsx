@@ -111,10 +111,7 @@ export function ProvidersConfig() {
       title={i18n.t("options.apiProviders.configTitle")}
       description={i18n.t("options.apiProviders.description")}
     >
-      <EntityEditorLayout
-        list={<ProviderCardList />}
-        editor={<ProviderConfigForm />}
-      />
+      <EntityEditorLayout list={<ProviderCardList />} editor={<ProviderConfigForm />} />
     </ConfigItem>
   )
 }

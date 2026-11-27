@@ -451,11 +451,7 @@ function LanguageDetectionAssignment({
   )
 }
 
-function CustomActionAssignments({
-  disabled = false,
-}: {
-  disabled?: boolean
-}) {
+function CustomActionAssignments({ disabled = false }: { disabled?: boolean }) {
   const {
     state: {
       assignmentTarget: { providerId, providerType },
@@ -475,7 +471,7 @@ function CustomActionAssignments({
         key={action.id}
         checked={isAssigned}
         disabled={disabled}
-          onCheckedChange={(checked) => {
+        onCheckedChange={(checked) => {
           if (checked) void actions.assignCustomAction(action.id)
         }}
       >

@@ -140,9 +140,7 @@ describe("dEFAULT_CONFIG", () => {
       config.selectionToolbar.features.translate.providerId,
       config.inputTranslation.providerId,
       config.videoSubtitles.providerId,
-    ]).toEqual(
-      Array.from({ length: 4 }, () => DEFAULT_CONFIG.pageTranslation.providerId),
-    )
+    ]).toEqual(Array.from({ length: 4 }, () => DEFAULT_CONFIG.pageTranslation.providerId))
     expect(createDefaultDictionaryAction()).toEqual(
       expect.objectContaining({
         id: "default-dictionary",

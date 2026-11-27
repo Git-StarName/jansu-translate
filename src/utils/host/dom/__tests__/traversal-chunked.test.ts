@@ -112,13 +112,9 @@ describe("walkAndLabelElementChunked parity", () => {
     )
     for (const host of [syncHost, chunkedHost]) {
       expect(host.querySelector(".style-block-only")).toHaveAttribute("data-jansu-inline-node")
-      expect(host.querySelector(".style-block-only")).not.toHaveAttribute(
-        "data-jansu-block-node",
-      )
+      expect(host.querySelector(".style-block-only")).not.toHaveAttribute("data-jansu-block-node")
       expect(host.querySelector(".style-inline-only")).toHaveAttribute("data-jansu-block-node")
-      expect(host.querySelector(".style-inline-only")).not.toHaveAttribute(
-        "data-jansu-inline-node",
-      )
+      expect(host.querySelector(".style-inline-only")).not.toHaveAttribute("data-jansu-inline-node")
     }
 
     syncHost.remove()

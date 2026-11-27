@@ -126,12 +126,9 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
   const selectedTranslateProviderId = selectionToolbar.features.translate.providerId
   const translateProviders = useMemo(
     () =>
-      getSelectableProvidersForCapability(
-        "selectionTranslation",
-        providersConfig,
-        undefined,
-        [selectedTranslateProviderId],
-      ),
+      getSelectableProvidersForCapability("selectionTranslation", providersConfig, undefined, [
+        selectedTranslateProviderId,
+      ]),
     [providersConfig, selectedTranslateProviderId],
   )
   const translateRequestKey = useMemo(() => JSON.stringify(translateRequest), [translateRequest])
@@ -150,18 +147,15 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
     setError(null)
   }, [])
 
-  const cancelCurrentTranslation = useCallback(
-    (runId?: number) => {
-      if (runId !== undefined && runIdRef.current !== runId) {
-        return
-      }
+  const cancelCurrentTranslation = useCallback((runId?: number) => {
+    if (runId !== undefined && runIdRef.current !== runId) {
+      return
+    }
 
-      runIdRef.current += 1
-      abortControllerRef.current?.abort()
-      abortControllerRef.current = null
-    },
-    [],
-  )
+    runIdRef.current += 1
+    abortControllerRef.current?.abort()
+    abortControllerRef.current = null
+  }, [])
 
   // Anchor application is owned by SelectionPopover.Root (via requestOpen) so
   // a pinned popover reused in place never moves.
@@ -347,12 +341,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
 
       setIsOpen(nextOpen)
     },
-    [
-      applyPendingSession,
-      cancelCurrentTranslation,
-      resetPopoverSession,
-      resetTranslationState,
-    ],
+    [applyPendingSession, cancelCurrentTranslation, resetPopoverSession, resetTranslationState],
   )
 
   // Pinned popovers are reused in place for a new selection: the window keeps
@@ -366,11 +355,7 @@ export function SelectionTranslationProvider({ children }: { children: ReactNode
     // Forces a rerun even when the same selection session is retriggered, and
     // rotates the note-suggestion session key (which has no session id).
     setRerunNonce((prev) => prev + 1)
-  }, [
-    applyPendingSession,
-    cancelCurrentTranslation,
-    resetTranslationState,
-  ])
+  }, [applyPendingSession, cancelCurrentTranslation, resetTranslationState])
 
   const prepareToolbarOpen = useCallback(() => {
     if (!selectionSession) {

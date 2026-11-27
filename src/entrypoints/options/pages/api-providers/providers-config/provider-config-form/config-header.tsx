@@ -26,7 +26,12 @@ export function ConfigHeader({
   return (
     <div className="flex items-start justify-between">
       {providerItem.website ? (
-        <a href={providerItem.website} className="flex items-center gap-2" target="_blank" rel="noreferrer">
+        <a
+          href={providerItem.website}
+          className="flex items-center gap-2"
+          target="_blank"
+          rel="noreferrer"
+        >
           {content}
         </a>
       ) : (

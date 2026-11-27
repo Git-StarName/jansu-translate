@@ -32,9 +32,12 @@ function getSelectedProviderOptions(
   const selectedProviders: SelectedProviderSlot[] = []
 
   const addProvider = (capability: ProviderCapability, providerId: string) => {
-    const selectedProvider = getSelectableProvidersForCapability(capability, providersConfig, undefined, [
-      providerId,
-    ]).find((providerOption) => providerOption.id === providerId)
+    const selectedProvider = getSelectableProvidersForCapability(
+      capability,
+      providersConfig,
+      undefined,
+      [providerId],
+    ).find((providerOption) => providerOption.id === providerId)
     if (!selectedProvider) {
       return
     }
@@ -79,11 +82,7 @@ function ProviderAvatarSummary({ slots }: { slots: SelectedProviderSlot[] }) {
             size="sm"
             className="items-center justify-center bg-white dark:bg-muted"
           >
-            <AvatarImage
-              src={logo}
-              alt={name}
-              className="size-3.5 rounded-none object-contain"
-            />
+            <AvatarImage src={logo} alt={name} className="size-3.5 rounded-none object-contain" />
           </Avatar>
         )
       })}

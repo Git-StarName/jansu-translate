@@ -298,5 +298,4 @@ describe("useCustomActionExecution", () => {
     ])
     expect(payload.instructions).not.toContain(`- key: ${JSON.stringify(sentence)}`)
   })
-
 })

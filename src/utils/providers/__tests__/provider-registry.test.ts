@@ -14,9 +14,9 @@ const OPENAI_ID = "openai-default"
 describe("local provider capabilities", () => {
   it("lets a translate provider serve translation features", () => {
     expect(doesProviderSupportsCapability("pageTranslation", providersConfig, GOOGLE_ID)).toBe(true)
-    expect(
-      doesProviderSupportsCapability("selectionTranslation", providersConfig, GOOGLE_ID),
-    ).toBe(true)
+    expect(doesProviderSupportsCapability("selectionTranslation", providersConfig, GOOGLE_ID)).toBe(
+      true,
+    )
   })
 
   it("refuses a translate provider for a prompt-only feature", () => {
@@ -29,7 +29,9 @@ describe("local provider capabilities", () => {
   })
 
   it("ignores ids that are not in the user's provider list", () => {
-    expect(doesProviderSupportsCapability("pageTranslation", providersConfig, "missing")).toBe(false)
+    expect(doesProviderSupportsCapability("pageTranslation", providersConfig, "missing")).toBe(
+      false,
+    )
   })
 
   it("honours requireEnable", () => {
@@ -59,9 +61,9 @@ describe("provider lists", () => {
     const disabled = providersConfig.map((provider) =>
       provider.id === OPENAI_ID ? { ...provider, enabled: false } : provider,
     )
-    expect(getProviderIdsForCapability("customAction", disabled, { requireEnable: true })).not.toContain(
-      OPENAI_ID,
-    )
+    expect(
+      getProviderIdsForCapability("customAction", disabled, { requireEnable: true }),
+    ).not.toContain(OPENAI_ID)
   })
 
   it("offers enabled providers to menus", () => {
@@ -79,7 +81,9 @@ describe("resolution", () => {
   })
 
   it("returns null for an unknown or incompatible provider", () => {
-    expect(resolveProviderRefForCapability("pageTranslation", providersConfig, "missing")).toBeNull()
+    expect(
+      resolveProviderRefForCapability("pageTranslation", providersConfig, "missing"),
+    ).toBeNull()
     expect(resolveProviderRefForCapability("customAction", providersConfig, GOOGLE_ID)).toBeNull()
   })
 })
