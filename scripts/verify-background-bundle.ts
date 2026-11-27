@@ -22,9 +22,15 @@ const ALLOWED_RUNTIME_IMPORT = {
   context: "livekit-client",
 }
 
-/** A statement-level `import`/`export … from "…"` in minified output. */
+/**
+ * A statement-level `import`/`export … from "…"` in minified output. The clause
+ * between the keyword and `from` is unbounded on purpose: a chunk re-exporting many
+ * names puts more than a kilobyte there (the emitted content-runtime analytics chunk
+ * already does), and a bounded quantifier would silently skip the edge and hide a
+ * whole subtree from the walk.
+ */
 const STATIC_EDGE =
-  /(?:^|[;}])\s*(?:import|export)\s*[^;]{0,400}?\bfrom\s*["']([^"']+)["']|(?:^|[;}])\s*import\s*["']([^"']+)["']/g
+  /(?:^|[;}])\s*(?:import|export)\s*[^;]*?\bfrom\s*["']([^"']+)["']|(?:^|[;}])\s*import\s*["']([^"']+)["']/g
 const RUNTIME_IMPORT = /\bimport\s*\(/g
 const RUNTIME_IMPORT_TARGET = /\bimport\s*\(\s*[`"']([^`"']+)[`"']/
 
@@ -128,6 +134,15 @@ function main() {
   const entry = readChunk(entryFile)
   const closure = walkClosure(entry, violations)
   const helpers: { file: string; usesWindow: boolean; usesGlobalThis: boolean }[] = []
+
+  // A worker always pulls in its own runtime and shared chunks. A one-digit
+  // closure means the walk lost edges rather than the build getting smaller, and
+  // passing on it would turn this guard into a no-op.
+  if (closure.size < 10) {
+    violations.push(
+      `closure has only ${closure.size} file(s): the import walk is probably truncated`,
+    )
+  }
 
   for (const chunk of closure.values()) {
     checkRuntimeImports(chunk, allowed, violations)
