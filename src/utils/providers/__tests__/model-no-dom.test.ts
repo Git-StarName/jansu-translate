@@ -6,7 +6,7 @@ import { getLanguageModelForConfig } from "@/utils/providers/model"
  * service worker. A provider SDK that reaches for the DOM while its model is
  * constructed breaks every LLM translation in the background.
  */
-function providerConfig(provider: string, model: string) {
+function providerConfig(provider: string, model: string, extra: Record<string, unknown> = {}) {
   return {
     id: `${provider}-default`,
     name: provider,
@@ -14,6 +14,7 @@ function providerConfig(provider: string, model: string) {
     provider,
     apiKey: "sk-test",
     model: { model, isCustomModel: false, customModel: null },
+    ...extra,
   }
 }
 
@@ -22,16 +23,26 @@ describe("provider model construction without a DOM", () => {
     expect(typeof document).toBe("undefined")
   })
 
-  for (const [provider, model] of [
-    ["openai", "gpt-4.1-mini"],
-    ["anthropic", "claude-haiku-4-5"],
-    ["google", "gemini-2.5-flash"],
-    ["deepseek", "deepseek-chat"],
-    ["groq", "llama-3.3-70b-versatile"],
+  for (const { provider, model, extra } of [
+    { provider: "openai", model: "gpt-4.1-mini" },
+    { provider: "anthropic", model: "claude-haiku-4-5" },
+    { provider: "google", model: "gemini-2.5-flash" },
+    { provider: "deepseek", model: "deepseek-chat" },
+    { provider: "groq", model: "llama-3.3-70b-versatile" },
+    {
+      provider: "openai-compatible",
+      model: "glm-5.3-flash",
+      extra: { baseURL: "https://example.com/v1" },
+    },
+    {
+      provider: "open-responses",
+      model: "gpt-oss-120b",
+      extra: { url: "https://example.com/v1/responses" },
+    },
   ] as const) {
     it(`builds a ${provider} model`, async () => {
       const languageModel = await getLanguageModelForConfig(
-        providerConfig(provider, model) as never,
+        providerConfig(provider, model, extra) as never,
       )
       expect(languageModel).toBeTruthy()
     })

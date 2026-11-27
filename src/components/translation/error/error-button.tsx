@@ -12,6 +12,10 @@ export function ErrorButton({ error }: { error: APICallError }) {
   // A stale content script left behind by an extension update has no HTTP
   // exchange to report, so the status-code row would be a fabricated 500.
   const isContextInvalidated = isExtensionContextInvalidatedError(error)
+  // Only an HTTP exchange has a status. A thrown ReferenceError, say, has
+  // none, and showing 500 for it would invent a server-side cause.
+  const statusCode =
+    !isContextInvalidated && typeof error.statusCode === "number" ? error.statusCode : undefined
 
   return (
     <HoverCard>
@@ -26,7 +30,7 @@ export function ErrorButton({ error }: { error: APICallError }) {
         <IconAlertCircle className="size-4 text-destructive!" />
         <AlertTitle>Translation Error</AlertTitle>
         <AlertDescription className="break-all">
-          {!isContextInvalidated && <StatusCode statusCode={error.statusCode ?? 500} />}
+          {statusCode !== undefined && <StatusCode statusCode={statusCode} />}
           <p className="text-zinc-900 dark:text-zinc-100">
             {isContextInvalidated
               ? i18n.t("translation.extensionContextInvalidated")

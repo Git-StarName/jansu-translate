@@ -5,6 +5,28 @@ import type {
   DedicatedLLMProviderTypes,
   LLMProviderConfig,
 } from "@/types/config/provider"
+import { createAlibaba } from "@ai-sdk/alibaba"
+import { createAmazonBedrock } from "@ai-sdk/amazon-bedrock"
+import { createAnthropic } from "@ai-sdk/anthropic"
+import { createAzure } from "@ai-sdk/azure"
+import { createCerebras } from "@ai-sdk/cerebras"
+import { createCohere } from "@ai-sdk/cohere"
+import { createDeepInfra } from "@ai-sdk/deepinfra"
+import { createDeepSeek } from "@ai-sdk/deepseek"
+import { createFireworks } from "@ai-sdk/fireworks"
+import { createGoogleGenerativeAI } from "@ai-sdk/google"
+import { createGroq } from "@ai-sdk/groq"
+import { createHuggingFace } from "@ai-sdk/huggingface"
+import { createMistral } from "@ai-sdk/mistral"
+import { createMoonshotAI } from "@ai-sdk/moonshotai"
+import { createOpenResponses } from "@ai-sdk/open-responses"
+import { createOpenAI } from "@ai-sdk/openai"
+import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
+import { createPerplexity } from "@ai-sdk/perplexity"
+import { createReplicate } from "@ai-sdk/replicate"
+import { createTogetherAI } from "@ai-sdk/togetherai"
+import { createXai } from "@ai-sdk/xai"
+import { createOllama } from "ai-sdk-ollama"
 import { storage } from "#imports"
 import {
   DEFAULT_AZURE_API_MODE,
@@ -20,38 +42,40 @@ import { resolveModelId } from "./model-id"
 import { ProviderSetupError } from "./provider-setup-error"
 
 /**
- * Loaders are lazy so a free-translation page never pulls the AI SDK into its
- * bundle, and an AI provider only loads the one SDK package it needs. The
- * factory shapes differ per package; `ProviderFactory` is the common surface
- * this module actually uses.
+ * A service worker cannot call `import()`: MV3 requires the whole module graph
+ * to be known when the worker registers, and Vite's lazy-load helper reports a
+ * failed import through `window`, which turns the real error into
+ * "window is not defined". The factories are therefore bundled into the
+ * background entry instead of loaded on demand. Their shapes differ per
+ * package; `ProviderFactory` is the common surface this module actually uses.
  */
 type ProviderFactory = (options: Record<string, unknown>) => {
   languageModel: (modelId: string, options?: Record<string, unknown>) => LanguageModel
   chat?: (modelId: string) => LanguageModel
 }
 
-const DEDICATED_PROVIDER_FACTORY_LOADERS = {
-  openai: async () => (await import("@ai-sdk/openai")).createOpenAI,
-  azure: async () => (await import("@ai-sdk/azure")).createAzure,
-  deepseek: async () => (await import("@ai-sdk/deepseek")).createDeepSeek,
-  google: async () => (await import("@ai-sdk/google")).createGoogleGenerativeAI,
-  anthropic: async () => (await import("@ai-sdk/anthropic")).createAnthropic,
-  xai: async () => (await import("@ai-sdk/xai")).createXai,
-  bedrock: async () => (await import("@ai-sdk/amazon-bedrock")).createAmazonBedrock,
-  groq: async () => (await import("@ai-sdk/groq")).createGroq,
-  deepinfra: async () => (await import("@ai-sdk/deepinfra")).createDeepInfra,
-  mistral: async () => (await import("@ai-sdk/mistral")).createMistral,
-  togetherai: async () => (await import("@ai-sdk/togetherai")).createTogetherAI,
-  cohere: async () => (await import("@ai-sdk/cohere")).createCohere,
-  fireworks: async () => (await import("@ai-sdk/fireworks")).createFireworks,
-  cerebras: async () => (await import("@ai-sdk/cerebras")).createCerebras,
-  replicate: async () => (await import("@ai-sdk/replicate")).createReplicate,
-  perplexity: async () => (await import("@ai-sdk/perplexity")).createPerplexity,
-  ollama: async () => (await import("ai-sdk-ollama")).createOllama,
-  alibaba: async () => (await import("@ai-sdk/alibaba")).createAlibaba,
-  moonshotai: async () => (await import("@ai-sdk/moonshotai")).createMoonshotAI,
-  huggingface: async () => (await import("@ai-sdk/huggingface")).createHuggingFace,
-} as const satisfies Record<DedicatedLLMProviderTypes, () => Promise<unknown>>
+const DEDICATED_PROVIDER_FACTORIES = {
+  openai: createOpenAI,
+  azure: createAzure,
+  deepseek: createDeepSeek,
+  google: createGoogleGenerativeAI,
+  anthropic: createAnthropic,
+  xai: createXai,
+  bedrock: createAmazonBedrock,
+  groq: createGroq,
+  deepinfra: createDeepInfra,
+  mistral: createMistral,
+  togetherai: createTogetherAI,
+  cohere: createCohere,
+  fireworks: createFireworks,
+  cerebras: createCerebras,
+  replicate: createReplicate,
+  perplexity: createPerplexity,
+  ollama: createOllama,
+  alibaba: createAlibaba,
+  moonshotai: createMoonshotAI,
+  huggingface: createHuggingFace,
+} as const satisfies Record<DedicatedLLMProviderTypes, unknown>
 
 function getProviderSpecificSettings(providerConfig: LLMProviderConfig) {
   const settings =
@@ -112,7 +136,6 @@ export async function getLanguageModelForConfig(
   }
 
   if (isOpenAICompatibleLLMProviderConfig(providerConfig)) {
-    const { createOpenAICompatible } = await import("@ai-sdk/openai-compatible")
     return createOpenAICompatible({
       name: providerConfig.provider,
       baseURL: providerConfig.baseURL,
@@ -123,7 +146,6 @@ export async function getLanguageModelForConfig(
   }
 
   if (isOpenResponsesLLMProviderConfig(providerConfig)) {
-    const { createOpenResponses } = await import("@ai-sdk/open-responses")
     return createOpenResponses({
       name: providerConfig.provider,
       url: providerConfig.url,
@@ -133,9 +155,9 @@ export async function getLanguageModelForConfig(
   }
 
   if (isDedicatedLLMProviderConfig(providerConfig)) {
-    const factory = (await DEDICATED_PROVIDER_FACTORY_LOADERS[
+    const factory = DEDICATED_PROVIDER_FACTORIES[
       providerConfig.provider
-    ]()) as unknown as ProviderFactory
+    ] as unknown as ProviderFactory
     const provider = factory({
       ...providerSpecificSettings,
       ...(providerConfig.baseURL && { baseURL: providerConfig.baseURL }),

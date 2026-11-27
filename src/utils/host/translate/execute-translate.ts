@@ -1,4 +1,3 @@
-import type { PromptResolver } from "./api/ai"
 import type { Config } from "@/types/config/config"
 import type { ProviderConfig } from "@/types/config/provider"
 import type { TranslationTextFormat } from "@/types/config/translate"
@@ -8,6 +7,7 @@ import { isLLMProviderConfig, isNonAPIProvider, isPureAPIProvider } from "@/type
 import { DEFAULT_PROVIDER_CONFIG } from "@/utils/constants/providers"
 import { createLogger } from "@/utils/logging/logger"
 import { isPermanentRequestError } from "@/utils/request/retry-policy"
+import { aiTranslate, type PromptResolver } from "./api/ai"
 import { deeplTranslate } from "./api/deepl"
 import { deeplxTranslate } from "./api/deeplx"
 import { googleTranslate } from "./api/google"
@@ -144,8 +144,9 @@ export async function executeTranslate<TContext>(
     }
   } else if (isLLMProviderConfig(providerConfig)) {
     const targetLangName = LANGUAGE_ENGLISH_NAMES[langConfig.targetCode]
-    // Loaded on demand so the free-provider path bundles no AI SDK code.
-    const { aiTranslate } = await import("./api/ai")
+    // Static on purpose: the background is an MV3 service worker, where a
+    // runtime `import()` is disallowed and Vite's lazy-load helper masks the
+    // failure with "window is not defined".
     translatedText = await aiTranslate(
       preparedText,
       targetLangName,

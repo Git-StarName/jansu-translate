@@ -1,9 +1,29 @@
+import type { Plugin } from "vite"
 import ViteYaml from "@modyfi/vite-plugin-yaml"
 import { defineConfig } from "wxt"
 import { escapeNoncharactersPlugin } from "./scripts/escape-noncharacters"
 
 // entrypoints/content-runtime, the ES module behind every page's content scripts
 const CONTENT_RUNTIME_NAME = "content-runtime"
+
+/**
+ * Vite reports a failed dynamic import by dispatching `vite:preloadError` on
+ * `window`, which a service worker does not have: the real error is replaced by
+ * "window is not defined". `window` and `ServiceWorkerGlobalScope` are both
+ * EventTargets, so `globalThis` is correct in every context this chunk is
+ * shared with.
+ */
+function preloadHelperGlobalDispatchPlugin(): Plugin {
+  return {
+    name: "jansu:preload-helper-global-dispatch",
+    generateBundle(_options, bundle) {
+      for (const item of Object.values(bundle)) {
+        if (item.type !== "chunk" || !item.code.includes("vite:preloadError")) continue
+        item.code = item.code.replaceAll("window.dispatchEvent(", "globalThis.dispatchEvent(")
+      }
+    },
+  }
+}
 
 // See https://wxt.dev/api/config.html
 export default defineConfig({
@@ -64,20 +84,19 @@ export default defineConfig({
     "vite:build:extendConfig": (entrypoints, viteConfig) => {
       const entrypoint = entrypoints.length === 1 ? entrypoints[0] : undefined
 
-      // No module preloading in the build that carries the background. Vite
-      // wraps every dynamic `import()` in a helper that reads the DOM
-      // (`meta[property=csp-nonce]`, `getElementsByTagName("link")`,
-      // `document.head.appendChild`) as soon as the imported chunk has JS
-      // dependencies. `providers/model.ts` and `api/ai.ts` import the AI SDK and
-      // each provider package on demand, and the background is an MV3 service
-      // worker with no DOM, so every LLM translation died with
-      // "document is not defined" — which the page showed as a 500. With
-      // preloading off, only CSS dependencies are preloaded, and these chunks
-      // have none, so the DOM code never runs. The extension pages built with
-      // the background only lose a prefetch hint. The content runtime is a
-      // separate build with a real document and keeps the default.
+      // No module preloading in the build that carries the background. Vite's
+      // preload helper reads the DOM (`meta[property=csp-nonce]`,
+      // `getElementsByTagName("link")`, `document.head.appendChild`) as soon
+      // as an imported chunk has JS dependencies, and the background is an MV3
+      // service worker with no DOM. Our own background graph imports its
+      // providers statically, but a dependency may still use a dynamic import
+      // (e.g. `@ai-sdk/mistral`'s optional `livekit-client` realtime import),
+      // so preloading stays off as defence in depth. The extension pages built
+      // with the background only lose a prefetch hint. The content runtime is
+      // a separate build with a real document and keeps the default.
       if (entrypoints.some((candidate) => candidate.type === "background")) {
         viteConfig.build = { ...viteConfig.build, modulePreload: false }
+        viteConfig.plugins = [...(viteConfig.plugins ?? []), preloadHelperGlobalDispatchPlugin()]
       }
 
       if (entrypoint?.type === "unlisted-script" && entrypoint.name === CONTENT_RUNTIME_NAME) {

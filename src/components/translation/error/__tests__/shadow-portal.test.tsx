@@ -74,8 +74,29 @@ describe("translation error shadow portals", () => {
     const hoverCard = shadowWrapper.querySelector("[data-slot='hover-card-content']")
 
     expect(hoverCard).toHaveTextContent("Translation Error")
+    expect(hoverCard).toHaveTextContent("Status Code")
+    expect(hoverCard).toHaveTextContent("500")
     expect(hoverCard).toHaveTextContent("Request failed")
     expect(shadowWrapper.contains(hoverCard)).toBe(true)
+  })
+
+  it("shows a non-HTTP error without inventing a status code", async () => {
+    const error = {
+      name: "ReferenceError",
+      message: "window is not defined",
+    } as APICallError
+
+    const { container, shadowWrapper } = renderInShadow(<ErrorButton error={error} />)
+    fireEvent.mouseEnter(container.querySelector("[data-slot='hover-card-trigger']")!)
+
+    await waitFor(() => {
+      expect(shadowWrapper.querySelector("[data-slot='hover-card-content']")).toBeTruthy()
+    })
+
+    const hoverCard = shadowWrapper.querySelector("[data-slot='hover-card-content']")
+
+    expect(hoverCard).toHaveTextContent("window is not defined")
+    expect(hoverCard).not.toHaveTextContent("Status Code")
   })
 
   it("swaps the stale-context error for a reload hint and drops the fake status code", async () => {
