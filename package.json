@@ -22,6 +22,7 @@
     "test:cov": "vitest run --coverage",
     "test:watch": "vitest",
     "type-check": "oxlint --type-aware --type-check",
+    "smoke:extension": "node scripts/smoke-extension.mjs",
     "verify:bundle": "node scripts/verify-background-bundle.ts",
     "scrape:ai-sdk-models": "npx tsx scripts/scrape-ai-sdk-provider-models.ts --out scripts/output/ai-sdk-provider-models.json",
     "zip": "wxt zip",

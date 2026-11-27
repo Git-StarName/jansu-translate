@@ -40,11 +40,69 @@ jobs:
       - name: Lint and type-check
         run: pnpm lint
 
+      - name: Check formatting
+        run: pnpm fmt:check
+
       - name: Unit tests
         run: pnpm test
 
       - name: Build the MV3 extension
         run: pnpm build
 
+      # A bundler or dependency change can chunk a dynamic import into the
+      # worker even when the source has none, so the built graph is checked too.
       - name: Guard the background bundle
         run: pnpm verify:bundle
+
+  # Unit tests cannot see the MV3 platform: they run in Node, where import() and a
+  # DOM exist. This job loads the built extension in real Chromium and fails if the
+  # service worker does not register, throws while it evaluates, or registers no
+  # message listeners — the failure class v2.1.0-v2.1.2 shipped.
+  smoke:
+    runs-on: ubuntu-latest
+    env:
+      SKIP_FREE_API: "true"
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 12.21.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the MV3 extension
+        run: pnpm build
+
+      # Chrome for Testing straight from the official JSON index: no npm wrapper to
+      # install, and the version is whatever Google calls Stable today.
+      - name: Install Chrome for Testing
+        run: |
+          set -euo pipefail
+          curl -fsSL https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json \
+            -o chrome-versions.json
+          URL=$(node -e "
+            const { channels } = require('./chrome-versions.json')
+            const build = channels.Stable.downloads.chrome.find((entry) => entry.platform === 'linux64')
+            if (!build) throw new Error('no linux64 build in the Stable channel')
+            console.log(build.url)
+          ")
+          echo "Chrome: $URL"
+          curl -fsSL "$URL" -o chrome.zip
+          unzip -q chrome.zip -d .chrome
+          .chrome/chrome-linux64/chrome --version
+
+      # A headful Chromium under a virtual display: the extension's service worker
+      # is what we test, and that path is the one stable across Chrome releases.
+      - name: Load the extension and probe its worker
+        run: xvfb-run -a node scripts/smoke-extension.mjs --chrome .chrome/chrome-linux64/chrome --no-sandbox
